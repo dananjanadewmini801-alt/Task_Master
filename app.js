@@ -5,6 +5,12 @@
   const THEME_KEY = 'taskflow_theme_v1';
   const CATEGORIES = ['Work', 'Personal', 'Study', 'Health'];
   const PRIORITIES = ['High', 'Medium', 'Low'];
+  const VIEW_TITLES = {
+    all: 'All Tasks',
+    today: 'Due Today',
+    active: 'In Progress',
+    completed: 'Completed Tasks',
+  };
 
   // Core state management array
   let tasks = [];
@@ -17,15 +23,24 @@
 
   // DOM Elements
   const htmlEl = document.documentElement;
+  const sidebar = document.getElementById('sidebar');
+  const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+  const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+  const sidebarCloseBtn = document.getElementById('sidebar-close');
   const themeToggleBtn = document.getElementById('theme-toggle');
+  const themeLabelEl = document.getElementById('theme-label');
+
+  const viewTitleEl = document.getElementById('view-title');
+  const todayDateLabelEl = document.getElementById('today-date-label');
+  const viewNavItems = document.querySelectorAll('.nav-item[data-view]');
+  const catNavItems = document.querySelectorAll('.nav-item[data-category]');
+
   const taskForm = document.getElementById('task-form');
   const taskInput = document.getElementById('task-input');
   const categorySelect = document.getElementById('category-select');
   const prioritySelect = document.getElementById('priority-select');
   const dueDateInput = document.getElementById('due-date-input');
   const searchInput = document.getElementById('search-input');
-  const categoryFilterSelect = document.getElementById('category-filter');
-  const statusTabs = document.querySelectorAll('.filter-tab');
   const taskListEl = document.getElementById('task-list');
   const emptyStateEl = document.getElementById('empty-state');
   const emptyTitleEl = document.getElementById('empty-title');
@@ -37,27 +52,44 @@
   const kpiTotalEl = document.getElementById('kpi-total');
   const kpiActiveEl = document.getElementById('kpi-active');
   const kpiCompletedEl = document.getElementById('kpi-completed');
-  const countAllEl = document.getElementById('count-all');
-  const countActiveEl = document.getElementById('count-active');
-  const countCompletedEl = document.getElementById('count-completed');
   const statsLabelEl = document.getElementById('stats-label');
   const statsPercentEl = document.getElementById('stats-percent');
   const progressFillEl = document.getElementById('progress-fill');
   const progressTrackEl = document.getElementById('progress-bar-track');
 
+  const navCountAllEl = document.getElementById('nav-count-all');
+  const navCountTodayEl = document.getElementById('nav-count-today');
+  const navCountActiveEl = document.getElementById('nav-count-active');
+  const navCountCompletedEl = document.getElementById('nav-count-completed');
+
   // --- Theme ---
+  function applyTheme(theme) {
+    htmlEl.setAttribute('data-theme', theme);
+    themeLabelEl.textContent = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+  }
+
   function initTheme() {
     const saved = localStorage.getItem(THEME_KEY);
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const theme = saved || (prefersDark ? 'dark' : 'light');
-    htmlEl.setAttribute('data-theme', theme);
+    applyTheme(saved || (prefersDark ? 'dark' : 'light'));
   }
 
   function toggleTheme() {
     const current = htmlEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
     const next = current === 'dark' ? 'light' : 'dark';
-    htmlEl.setAttribute('data-theme', next);
+    applyTheme(next);
     localStorage.setItem(THEME_KEY, next);
+  }
+
+  // --- Mobile Sidebar ---
+  function openSidebar() {
+    sidebar.classList.add('open');
+    sidebarBackdrop.classList.add('show');
+  }
+
+  function closeSidebar() {
+    sidebar.classList.remove('open');
+    sidebarBackdrop.classList.remove('show');
   }
 
   // --- Toast ---
@@ -105,6 +137,15 @@
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  function formatHeaderDate() {
+    const now = new Date();
+    todayDateLabelEl.textContent = now.toLocaleDateString(undefined, {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    });
   }
 
   function formatDueDate(dateStr) {
@@ -211,9 +252,12 @@
   // --- Filtering ---
   function getFilteredTasks() {
     const query = searchQuery.trim().toLowerCase();
+    const today = getTodayISO();
+
     return tasks.filter((task) => {
       if (statusFilter === 'active' && task.completed) return false;
       if (statusFilter === 'completed' && !task.completed) return false;
+      if (statusFilter === 'today' && (task.dueDate !== today || task.completed)) return false;
       if (categoryFilter !== 'all' && task.category !== categoryFilter) return false;
       if (query && !task.title.toLowerCase().includes(query)) return false;
       return true;
@@ -222,18 +266,26 @@
 
   // --- Rendering ---
   function updateStats() {
+    const today = getTodayISO();
     const total = tasks.length;
     const completed = tasks.filter((t) => t.completed).length;
     const active = total - completed;
+    const dueToday = tasks.filter((t) => t.dueDate === today && !t.completed).length;
     const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
 
     kpiTotalEl.textContent = total;
     kpiActiveEl.textContent = active;
     kpiCompletedEl.textContent = completed;
 
-    countAllEl.textContent = total;
-    countActiveEl.textContent = active;
-    countCompletedEl.textContent = completed;
+    navCountAllEl.textContent = total;
+    navCountTodayEl.textContent = dueToday;
+    navCountActiveEl.textContent = active;
+    navCountCompletedEl.textContent = completed;
+
+    CATEGORIES.forEach((cat) => {
+      const el = document.getElementById(`nav-cat-${cat}`);
+      if (el) el.textContent = tasks.filter((t) => t.category === cat).length;
+    });
 
     statsLabelEl.textContent = `${completed} of ${total} done`;
     statsPercentEl.textContent = `${percent}%`;
@@ -241,6 +293,9 @@
     progressTrackEl.setAttribute('aria-valuenow', String(percent));
 
     clearCompletedBtn.disabled = completed === 0;
+
+    const baseTitle = VIEW_TITLES[statusFilter] || 'All Tasks';
+    viewTitleEl.textContent = categoryFilter === 'all' ? baseTitle : `${baseTitle} · ${categoryFilter}`;
   }
 
   function createTaskElement(task, justCompletedId) {
@@ -257,7 +312,6 @@
       return li;
     }
 
-    // Drag Handle
     const dragHandle = document.createElement('span');
     dragHandle.className = 'drag-handle';
     dragHandle.title = 'Drag to reorder';
@@ -273,7 +327,6 @@
       </svg>
     `;
 
-    // Checkbox
     const checkboxWrap = document.createElement('div');
     checkboxWrap.className = 'task-checkbox-wrap';
 
@@ -294,7 +347,6 @@
 
     checkboxWrap.append(checkbox, checkboxVisual);
 
-    // Content
     const content = document.createElement('div');
     content.className = 'task-content';
 
@@ -340,7 +392,6 @@
 
     content.append(titleEl, metaEl);
 
-    // Actions
     const actions = document.createElement('div');
     actions.className = 'task-actions';
 
@@ -520,7 +571,7 @@
         emptySubtitleEl.textContent = 'Add a task above to start tracking your productivity.';
       } else {
         emptyTitleEl.textContent = 'No matching tasks';
-        emptySubtitleEl.textContent = 'Try adjusting your search or filter settings.';
+        emptySubtitleEl.textContent = 'Try adjusting your search or sidebar filter.';
       }
     } else {
       emptyStateEl.classList.add('hidden');
@@ -533,12 +584,35 @@
 
     const isFiltered = statusFilter !== 'all' || categoryFilter !== 'all' || searchQuery.trim() !== '';
     dragHintEl.textContent = isFiltered
-      ? 'Clear filters to reorder all tasks'
+      ? 'Switch to All Tasks to reorder'
       : 'Drag handle to reorder tasks';
   }
 
   // --- Event Listeners ---
   themeToggleBtn.addEventListener('click', toggleTheme);
+  mobileMenuBtn.addEventListener('click', openSidebar);
+  sidebarCloseBtn.addEventListener('click', closeSidebar);
+  sidebarBackdrop.addEventListener('click', closeSidebar);
+
+  viewNavItems.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      viewNavItems.forEach((el) => el.classList.remove('active'));
+      btn.classList.add('active');
+      statusFilter = btn.dataset.view;
+      closeSidebar();
+      render();
+    });
+  });
+
+  catNavItems.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      catNavItems.forEach((el) => el.classList.remove('active'));
+      btn.classList.add('active');
+      categoryFilter = btn.dataset.category;
+      closeSidebar();
+      render();
+    });
+  });
 
   taskForm.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -552,27 +626,8 @@
     render();
   });
 
-  categoryFilterSelect.addEventListener('change', (e) => {
-    categoryFilter = e.target.value;
-    render();
-  });
-
-  statusTabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      statusTabs.forEach((t) => {
-        t.classList.remove('active');
-        t.setAttribute('aria-selected', 'false');
-      });
-      tab.classList.add('active');
-      tab.setAttribute('aria-selected', 'true');
-      statusFilter = tab.dataset.status;
-      render();
-    });
-  });
-
   clearCompletedBtn.addEventListener('click', clearCompletedTasks);
 
-  // Quick search shortcut (/)
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
       e.preventDefault();
@@ -582,6 +637,7 @@
 
   // --- Initialize ---
   initTheme();
+  formatHeaderDate();
   tasks = loadFromLocalStorage();
   render();
 })();

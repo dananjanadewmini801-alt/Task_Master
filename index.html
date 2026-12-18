@@ -3,194 +3,287 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TaskFlow — Dynamic Task Manager &amp; Productivity Tracker</title>
+  <title>TaskFlow — Modern Task Management Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="bg-ambient" aria-hidden="true"></div>
+  <div class="dashboard-layout">
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
-  <div class="app-shell">
-    <!-- Top Navigation / Header -->
-    <header class="app-header">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 11l3 3L22 4" />
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-          </svg>
-        </div>
-        <div>
-          <div class="brand-title-row">
-            <h1>TaskFlow</h1>
-            <span class="version-pill">Workspace</span>
+    <!-- Left Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
           </div>
-          <p class="subtitle">Plan, prioritize, and ship your daily goals</p>
+          <div class="brand-text">
+            <span class="brand-name">TaskFlow</span>
+            <span class="brand-tag">Pro Workspace</span>
+          </div>
         </div>
-      </div>
 
-      <div class="header-actions">
-        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode" title="Toggle theme">
-          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="5" />
-            <line x1="12" y1="1" x2="12" y2="3" />
-            <line x1="12" y1="21" x2="12" y2="23" />
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-            <line x1="1" y1="12" x2="3" y2="12" />
-            <line x1="21" y1="12" x2="23" y2="12" />
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-          </svg>
-          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        <button type="button" id="sidebar-close" class="sidebar-close" aria-label="Close sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
-    </header>
 
-    <!-- KPI Summary Strip -->
-    <section class="kpi-grid" aria-label="Productivity metrics">
-      <div class="kpi-card">
-        <span class="kpi-label">Total Tasks</span>
-        <strong class="kpi-value" id="kpi-total">0</strong>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">In Progress</span>
-        <strong class="kpi-value kpi-accent" id="kpi-active">0</strong>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">Completed</span>
-        <strong class="kpi-value kpi-success" id="kpi-completed">0</strong>
-      </div>
-      <div class="kpi-card kpi-progress-card">
-        <div class="kpi-progress-head">
-          <span class="kpi-label">Completion</span>
-          <strong class="kpi-percent" id="stats-percent">0%</strong>
-        </div>
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-track">
-          <div class="progress-fill" id="progress-fill"></div>
-        </div>
-        <span class="kpi-sub" id="stats-label">0 of 0 done</span>
-      </div>
-    </section>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <span class="nav-section-title">Views</span>
+          <button type="button" class="nav-item active" data-view="all">
+            <span class="nav-item-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              <span>All Tasks</span>
+            </span>
+            <span class="nav-count" id="nav-count-all">0</span>
+          </button>
 
-    <!-- Main Workspace Card -->
-    <main class="main-card">
-      <!-- Create Task Composer -->
-      <form id="task-form" class="task-form" autocomplete="off">
-        <div class="form-row-main">
-          <div class="input-wrapper">
+          <button type="button" class="nav-item" data-view="today">
+            <span class="nav-item-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+              <span>Due Today</span>
+            </span>
+            <span class="nav-count" id="nav-count-today">0</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="active">
+            <span class="nav-item-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+              <span>In Progress</span>
+            </span>
+            <span class="nav-count" id="nav-count-active">0</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="completed">
+            <span class="nav-item-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+              <span>Completed</span>
+            </span>
+            <span class="nav-count" id="nav-count-completed">0</span>
+          </button>
+        </div>
+
+        <div class="nav-section">
+          <span class="nav-section-title">Categories</span>
+          <button type="button" class="nav-item nav-cat active" data-category="all">
+            <span class="nav-item-left">
+              <span class="cat-dot dot-all"></span>
+              <span>All Categories</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item nav-cat" data-category="Work">
+            <span class="nav-item-left">
+              <span class="cat-dot dot-Work"></span>
+              <span>Work</span>
+            </span>
+            <span class="nav-count" id="nav-cat-Work">0</span>
+          </button>
+          <button type="button" class="nav-item nav-cat" data-category="Personal">
+            <span class="nav-item-left">
+              <span class="cat-dot dot-Personal"></span>
+              <span>Personal</span>
+            </span>
+            <span class="nav-count" id="nav-cat-Personal">0</span>
+          </button>
+          <button type="button" class="nav-item nav-cat" data-category="Study">
+            <span class="nav-item-left">
+              <span class="cat-dot dot-Study"></span>
+              <span>Study</span>
+            </span>
+            <span class="nav-count" id="nav-cat-Study">0</span>
+          </button>
+          <button type="button" class="nav-item nav-cat" data-category="Health">
+            <span class="nav-item-left">
+              <span class="cat-dot dot-Health"></span>
+              <span>Health</span>
+            </span>
+            <span class="nav-count" id="nav-cat-Health">0</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="theme-toggle" class="theme-toggle-row" aria-label="Toggle dark mode">
+          <span class="theme-toggle-label">
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5" />
+              <line x1="12" y1="1" x2="12" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="23" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+              <line x1="1" y1="12" x2="3" y2="12" />
+              <line x1="21" y1="12" x2="23" y2="12" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+            </svg>
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <span id="theme-label">Dark Mode</span>
+          </span>
+          <span class="theme-switch" aria-hidden="true"></span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Open navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div>
+            <h1 id="view-title" class="view-title">All Tasks</h1>
+            <p class="view-subtitle" id="today-date-label">Today</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="search-box">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              id="search-input"
+              class="search-input"
+              placeholder="Search tasks... (/)"
+              aria-label="Search tasks"
+            />
+          </div>
+        </div>
+      </header>
+
+      <!-- KPI Summary Strip -->
+      <section class="kpi-grid" aria-label="Productivity metrics">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Tasks</span>
+          <strong class="kpi-value" id="kpi-total">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">In Progress</span>
+          <strong class="kpi-value kpi-accent" id="kpi-active">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Completed</span>
+          <strong class="kpi-value kpi-success" id="kpi-completed">0</strong>
+        </div>
+        <div class="kpi-card kpi-progress-card">
+          <div class="kpi-progress-head">
+            <span class="kpi-label">Completion</span>
+            <strong class="kpi-percent" id="stats-percent">0%</strong>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <span class="kpi-sub" id="stats-label">0 of 0 done</span>
+        </div>
+      </section>
+
+      <!-- Main Task Panel -->
+      <main class="main-card">
+        <form id="task-form" class="task-form" autocomplete="off">
+          <div class="form-row-main">
             <input
               type="text"
               id="task-input"
               class="task-input"
-              placeholder="Add a new task (e.g., Prepare sprint review deck)..."
+              placeholder="What do you want to accomplish today?"
               aria-label="Task description"
               maxlength="140"
               required
             />
+            <button type="submit" class="btn-add" id="add-task-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>Add Task</span>
+            </button>
           </div>
-          <button type="submit" class="btn-add" id="add-task-btn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
+
+          <div class="form-row-meta">
+            <div class="field-group">
+              <label for="category-select">Category</label>
+              <select id="category-select" class="select-control">
+                <option value="Work">Work</option>
+                <option value="Personal">Personal</option>
+                <option value="Study">Study</option>
+                <option value="Health">Health</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label for="priority-select">Priority</label>
+              <select id="priority-select" class="select-control">
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label for="due-date-input">Due Date</label>
+              <input type="date" id="due-date-input" class="date-control" />
+            </div>
+          </div>
+        </form>
+
+        <!-- Task List Container -->
+        <ul id="task-list" class="task-list" aria-live="polite"></ul>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state hidden">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="3" />
+              <path d="M9 12l2 2 4-4" />
             </svg>
-            <span>Add Task</span>
+          </div>
+          <h2 id="empty-title">Your workspace is clear</h2>
+          <p id="empty-subtitle">Add a task above to start tracking your productivity.</p>
+        </div>
+
+        <!-- Footer Actions -->
+        <footer class="list-footer">
+          <span class="drag-hint" id="drag-hint">Drag handle to reorder tasks</span>
+          <button type="button" id="clear-completed-btn" class="btn-text-danger" disabled>
+            Clear completed
           </button>
-        </div>
-
-        <div class="form-row-meta">
-          <div class="field-group">
-            <label for="category-select">Category</label>
-            <select id="category-select" class="select-control">
-              <option value="Work">Work</option>
-              <option value="Personal">Personal</option>
-              <option value="Study">Study</option>
-              <option value="Health">Health</option>
-            </select>
-          </div>
-
-          <div class="field-group">
-            <label for="priority-select">Priority</label>
-            <select id="priority-select" class="select-control">
-              <option value="Medium">Medium</option>
-              <option value="High">High</option>
-              <option value="Low">Low</option>
-            </select>
-          </div>
-
-          <div class="field-group">
-            <label for="due-date-input">Due Date</label>
-            <input type="date" id="due-date-input" class="date-control" />
-          </div>
-        </div>
-      </form>
-
-      <!-- Toolbar: Search, Status Tabs, Category Filter -->
-      <section class="toolbar" aria-label="Task filters and search">
-        <div class="search-box">
-          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            type="search"
-            id="search-input"
-            class="search-input"
-            placeholder="Search tasks... (Press /)"
-            aria-label="Search tasks"
-          />
-        </div>
-
-        <div class="filter-controls">
-          <div class="status-tabs" role="tablist" aria-label="Filter by status">
-            <button type="button" class="filter-tab active" data-status="all" role="tab" aria-selected="true">
-              All <span class="badge" id="count-all">0</span>
-            </button>
-            <button type="button" class="filter-tab" data-status="active" role="tab" aria-selected="false">
-              Active <span class="badge" id="count-active">0</span>
-            </button>
-            <button type="button" class="filter-tab" data-status="completed" role="tab" aria-selected="false">
-              Completed <span class="badge" id="count-completed">0</span>
-            </button>
-          </div>
-
-          <select id="category-filter" class="select-control select-compact" aria-label="Filter by category">
-            <option value="all">All Categories</option>
-            <option value="Work">Work</option>
-            <option value="Personal">Personal</option>
-            <option value="Study">Study</option>
-            <option value="Health">Health</option>
-          </select>
-        </div>
-      </section>
-
-      <!-- Task List Container -->
-      <ul id="task-list" class="task-list" aria-live="polite"></ul>
-
-      <!-- Empty State -->
-      <div id="empty-state" class="empty-state hidden">
-        <div class="empty-icon" aria-hidden="true">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="18" rx="3" />
-            <path d="M9 12l2 2 4-4" />
-          </svg>
-        </div>
-        <h2 id="empty-title">Your workspace is clear</h2>
-        <p id="empty-subtitle">Add a task above to start tracking your productivity.</p>
-      </div>
-
-      <!-- Footer Actions -->
-      <footer class="list-footer">
-        <span class="drag-hint" id="drag-hint">Drag handle to reorder tasks</span>
-        <button type="button" id="clear-completed-btn" class="btn-text-danger" disabled>
-          Clear completed
-        </button>
-      </footer>
-    </main>
+        </footer>
+      </main>
+    </div>
   </div>
 
   <!-- Toast Notification -->
