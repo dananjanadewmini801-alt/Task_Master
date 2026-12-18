@@ -2,7 +2,9 @@
   'use strict';
 
   const STORAGE_KEY = 'taskflow_tasks_v1';
+  const THEME_KEY = 'taskflow_theme_v1';
   const CATEGORIES = ['Work', 'Personal', 'Study', 'Health'];
+  const PRIORITIES = ['High', 'Medium', 'Low'];
 
   // Core state management array
   let tasks = [];
@@ -11,11 +13,15 @@
   let searchQuery = '';
   let editingTaskId = null;
   let draggedTaskId = null;
+  let toastTimer = null;
 
   // DOM Elements
+  const htmlEl = document.documentElement;
+  const themeToggleBtn = document.getElementById('theme-toggle');
   const taskForm = document.getElementById('task-form');
   const taskInput = document.getElementById('task-input');
   const categorySelect = document.getElementById('category-select');
+  const prioritySelect = document.getElementById('priority-select');
   const dueDateInput = document.getElementById('due-date-input');
   const searchInput = document.getElementById('search-input');
   const categoryFilterSelect = document.getElementById('category-filter');
@@ -26,7 +32,11 @@
   const emptySubtitleEl = document.getElementById('empty-subtitle');
   const clearCompletedBtn = document.getElementById('clear-completed-btn');
   const dragHintEl = document.getElementById('drag-hint');
+  const toastEl = document.getElementById('toast');
 
+  const kpiTotalEl = document.getElementById('kpi-total');
+  const kpiActiveEl = document.getElementById('kpi-active');
+  const kpiCompletedEl = document.getElementById('kpi-completed');
   const countAllEl = document.getElementById('count-all');
   const countActiveEl = document.getElementById('count-active');
   const countCompletedEl = document.getElementById('count-completed');
@@ -34,6 +44,31 @@
   const statsPercentEl = document.getElementById('stats-percent');
   const progressFillEl = document.getElementById('progress-fill');
   const progressTrackEl = document.getElementById('progress-bar-track');
+
+  // --- Theme ---
+  function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY);
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const theme = saved || (prefersDark ? 'dark' : 'light');
+    htmlEl.setAttribute('data-theme', theme);
+  }
+
+  function toggleTheme() {
+    const current = htmlEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+    htmlEl.setAttribute('data-theme', next);
+    localStorage.setItem(THEME_KEY, next);
+  }
+
+  // --- Toast ---
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show');
+    }, 2200);
+  }
 
   // --- Persistence Helpers ---
   function saveToLocalStorage() {
@@ -92,7 +127,7 @@
   }
 
   // --- CRUD Operations ---
-  function createTask(title, category, dueDate) {
+  function createTask(title, category, priority, dueDate) {
     const trimmed = title.trim();
     if (!trimmed) return;
 
@@ -100,6 +135,7 @@
       id: generateId(),
       title: trimmed,
       category: CATEGORIES.includes(category) ? category : 'Work',
+      priority: PRIORITIES.includes(priority) ? priority : 'Medium',
       dueDate: dueDate || '',
       completed: false,
       createdAt: Date.now(),
@@ -108,6 +144,7 @@
     tasks.unshift(newTask);
     saveToLocalStorage();
     render();
+    showToast('Task added');
   }
 
   function toggleTaskCompletion(id) {
@@ -117,6 +154,7 @@
     task.completed = !task.completed;
     saveToLocalStorage();
     render(task.completed ? id : null);
+    showToast(task.completed ? 'Task completed' : 'Task reopened');
   }
 
   function updateTask(id, updates) {
@@ -130,6 +168,9 @@
     if (updates.category && CATEGORIES.includes(updates.category)) {
       task.category = updates.category;
     }
+    if (updates.priority && PRIORITIES.includes(updates.priority)) {
+      task.priority = updates.priority;
+    }
     if (updates.dueDate !== undefined) {
       task.dueDate = updates.dueDate;
     }
@@ -137,29 +178,34 @@
     editingTaskId = null;
     saveToLocalStorage();
     render();
+    showToast('Task updated');
   }
 
   function deleteTask(id, listItemEl) {
-    if (listItemEl) {
-      listItemEl.classList.add('removing');
-      setTimeout(() => {
-        tasks = tasks.filter((t) => t.id !== id);
-        if (editingTaskId === id) editingTaskId = null;
-        saveToLocalStorage();
-        render();
-      }, 210);
-    } else {
+    const remove = () => {
       tasks = tasks.filter((t) => t.id !== id);
       if (editingTaskId === id) editingTaskId = null;
       saveToLocalStorage();
       render();
+      showToast('Task deleted');
+    };
+
+    if (listItemEl) {
+      listItemEl.classList.add('removing');
+      setTimeout(remove, 210);
+    } else {
+      remove();
     }
   }
 
   function clearCompletedTasks() {
+    const completedCount = tasks.filter((t) => t.completed).length;
+    if (completedCount === 0) return;
+
     tasks = tasks.filter((t) => !t.completed);
     saveToLocalStorage();
     render();
+    showToast(`Cleared ${completedCount} completed task${completedCount > 1 ? 's' : ''}`);
   }
 
   // --- Filtering ---
@@ -181,11 +227,15 @@
     const active = total - completed;
     const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
 
+    kpiTotalEl.textContent = total;
+    kpiActiveEl.textContent = active;
+    kpiCompletedEl.textContent = completed;
+
     countAllEl.textContent = total;
     countActiveEl.textContent = active;
     countCompletedEl.textContent = completed;
 
-    statsLabelEl.textContent = `${completed} of ${total} completed`;
+    statsLabelEl.textContent = `${completed} of ${total} done`;
     statsPercentEl.textContent = `${percent}%`;
     progressFillEl.style.width = `${percent}%`;
     progressTrackEl.setAttribute('aria-valuenow', String(percent));
@@ -214,12 +264,12 @@
     dragHandle.setAttribute('aria-hidden', 'true');
     dragHandle.innerHTML = `
       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-        <circle cx="9" cy="6" r="1.8" />
-        <circle cx="15" cy="6" r="1.8" />
-        <circle cx="9" cy="12" r="1.8" />
-        <circle cx="15" cy="12" r="1.8" />
-        <circle cx="9" cy="18" r="1.8" />
-        <circle cx="15" cy="18" r="1.8" />
+        <circle cx="9" cy="6" r="1.7" />
+        <circle cx="15" cy="6" r="1.7" />
+        <circle cx="9" cy="12" r="1.7" />
+        <circle cx="15" cy="12" r="1.7" />
+        <circle cx="9" cy="18" r="1.7" />
+        <circle cx="15" cy="18" r="1.7" />
       </svg>
     `;
 
@@ -259,6 +309,16 @@
     catPill.className = `category-pill cat-${task.category}`;
     catPill.textContent = task.category;
     metaEl.appendChild(catPill);
+
+    const priority = PRIORITIES.includes(task.priority) ? task.priority : 'Medium';
+    const prioPill = document.createElement('span');
+    prioPill.className = `priority-pill prio-${priority}`;
+    const prioDot = document.createElement('span');
+    prioDot.className = 'priority-dot';
+    const prioText = document.createElement('span');
+    prioText.textContent = priority;
+    prioPill.append(prioDot, prioText);
+    metaEl.appendChild(prioPill);
 
     const dueInfo = formatDueDate(task.dueDate);
     if (dueInfo) {
@@ -350,12 +410,23 @@
       catSelect.appendChild(opt);
     });
 
+    const prioSelect = document.createElement('select');
+    prioSelect.className = 'select-control';
+    const currentPrio = PRIORITIES.includes(task.priority) ? task.priority : 'Medium';
+    PRIORITIES.forEach((prio) => {
+      const opt = document.createElement('option');
+      opt.value = prio;
+      opt.textContent = prio;
+      if (prio === currentPrio) opt.selected = true;
+      prioSelect.appendChild(opt);
+    });
+
     const dateInput = document.createElement('input');
     dateInput.type = 'date';
     dateInput.className = 'date-control';
     dateInput.value = task.dueDate || '';
 
-    fields.append(catSelect, dateInput);
+    fields.append(catSelect, prioSelect, dateInput);
 
     const buttons = document.createElement('div');
     buttons.className = 'edit-buttons';
@@ -383,13 +454,12 @@
       updateTask(task.id, {
         title: titleInput.value,
         category: catSelect.value,
+        priority: prioSelect.value,
         dueDate: dateInput.value,
       });
     });
 
-    // Auto-focus edit input after mount
     requestAnimationFrame(() => titleInput.focus());
-
     return form;
   }
 
@@ -446,7 +516,7 @@
     if (filtered.length === 0) {
       emptyStateEl.classList.remove('hidden');
       if (tasks.length === 0) {
-        emptyTitleEl.textContent = 'No tasks yet';
+        emptyTitleEl.textContent = 'Your workspace is clear';
         emptySubtitleEl.textContent = 'Add a task above to start tracking your productivity.';
       } else {
         emptyTitleEl.textContent = 'No matching tasks';
@@ -464,13 +534,15 @@
     const isFiltered = statusFilter !== 'all' || categoryFilter !== 'all' || searchQuery.trim() !== '';
     dragHintEl.textContent = isFiltered
       ? 'Clear filters to reorder all tasks'
-      : 'Tip: Drag tasks to reorder';
+      : 'Drag handle to reorder tasks';
   }
 
   // --- Event Listeners ---
+  themeToggleBtn.addEventListener('click', toggleTheme);
+
   taskForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    createTask(taskInput.value, categorySelect.value, dueDateInput.value);
+    createTask(taskInput.value, categorySelect.value, prioritySelect.value, dueDateInput.value);
     taskInput.value = '';
     taskInput.focus();
   });
@@ -500,7 +572,16 @@
 
   clearCompletedBtn.addEventListener('click', clearCompletedTasks);
 
+  // Quick search shortcut (/)
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+      e.preventDefault();
+      searchInput.focus();
+    }
+  });
+
   // --- Initialize ---
+  initTheme();
   tasks = loadFromLocalStorage();
   render();
 })();
