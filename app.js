@@ -4,6 +4,8 @@
   const STORAGE_KEY = 'taskflow_tasks_v1';
   const THEME_KEY = 'taskflow_theme_v1';
   const VIEW_MODE_KEY = 'taskflow_viewmode_v1';
+  const USERS_KEY = 'taskflow_users_v1';
+  const SESSION_KEY = 'taskflow_session_v1';
   const CATEGORIES = ['Work', 'Personal', 'Study', 'Health'];
   const PRIORITIES = ['High', 'Medium', 'Low'];
   const BOARD_STATUSES = ['todo', 'in_progress', 'completed'];
@@ -16,6 +18,7 @@
 
   // Core state management array
   let tasks = [];
+  let currentUser = null;
   let statusFilter = 'all';
   let categoryFilter = 'all';
   let searchQuery = '';
@@ -93,6 +96,35 @@
   const subtaskInput = document.getElementById('subtask-input');
   const subtaskListEl = document.getElementById('subtask-list');
 
+  // Auth & Account Elements
+  const authOverlay = document.getElementById('auth-overlay');
+  const authTabs = document.querySelectorAll('.auth-tab[data-auth-tab]');
+  const authErrorEl = document.getElementById('auth-error');
+  const loginForm = document.getElementById('login-form');
+  const loginEmailInput = document.getElementById('login-email');
+  const loginPasswordInput = document.getElementById('login-password');
+  const registerForm = document.getElementById('register-form');
+  const regNameInput = document.getElementById('reg-name');
+  const regEmailInput = document.getElementById('reg-email');
+  const regPasswordInput = document.getElementById('reg-password');
+  const guestBtn = document.getElementById('guest-btn');
+
+  const userProfileBtn = document.getElementById('user-profile-btn');
+  const userAvatarEl = document.getElementById('user-avatar');
+  const userNameEl = document.getElementById('user-name');
+  const userEmailEl = document.getElementById('user-email');
+
+  const accountModal = document.getElementById('account-modal');
+  const accountCloseBtn = document.getElementById('account-close');
+  const accountForm = document.getElementById('account-form');
+  const modalAvatarEl = document.getElementById('modal-avatar');
+  const modalUserNameEl = document.getElementById('modal-user-name');
+  const modalUserEmailEl = document.getElementById('modal-user-email');
+  const accountNameGroup = document.getElementById('account-name-group');
+  const accountNameInput = document.getElementById('account-name-input');
+  const accountSaveBtn = document.getElementById('account-save-btn');
+  const signoutBtn = document.getElementById('signout-btn');
+
   // --- Theme ---
   function applyTheme(theme) {
     htmlEl.setAttribute('data-theme', theme);
@@ -134,9 +166,16 @@
   }
 
   // --- Persistence Helpers ---
+  function getTaskStorageKey() {
+    if (currentUser && !currentUser.isGuest) {
+      return `${STORAGE_KEY}_${currentUser.id}`;
+    }
+    return STORAGE_KEY;
+  }
+
   function saveToLocalStorage() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      localStorage.setItem(getTaskStorageKey(), JSON.stringify(tasks));
     } catch (err) {
       console.error('Failed to save tasks to localStorage:', err);
     }
@@ -144,7 +183,7 @@
 
   function loadFromLocalStorage() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(getTaskStorageKey());
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
@@ -1045,7 +1084,222 @@
     deleteTask(idToDelete);
   });
 
+  // --- Auth & Account Management ---
+  function loadUsers() {
+    try {
+      const raw = localStorage.getItem(USERS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveUsers(users) {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  }
+
+  async function hashPassword(password) {
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const data = new TextEncoder().encode(password);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+    let hash = 0;
+    for (let i = 0; i < password.length; i += 1) {
+      hash = (hash << 5) - hash + password.charCodeAt(i);
+      hash |= 0;
+    }
+    return String(hash);
+  }
+
+  function showAuthError(msg) {
+    authErrorEl.textContent = msg;
+    authErrorEl.classList.remove('hidden');
+  }
+
+  function clearAuthError() {
+    authErrorEl.textContent = '';
+    authErrorEl.classList.add('hidden');
+  }
+
+  function switchAuthTab(tab) {
+    clearAuthError();
+    authTabs.forEach((btn) => {
+      const active = btn.dataset.authTab === tab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    loginForm.classList.toggle('hidden', tab !== 'login');
+    registerForm.classList.toggle('hidden', tab !== 'register');
+  }
+
+  function getInitials(name) {
+    const parts = (name || 'G').trim().split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return parts[0][0].toUpperCase();
+  }
+
+  function renderUserProfile() {
+    if (!currentUser) return;
+    const initials = getInitials(currentUser.name);
+    userAvatarEl.textContent = initials;
+    userNameEl.textContent = currentUser.name;
+    userEmailEl.textContent = currentUser.isGuest ? 'Guest workspace' : currentUser.email;
+  }
+
+  function enterWorkspace(user) {
+    currentUser = user;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    authOverlay.classList.add('hidden');
+    renderUserProfile();
+    tasks = loadFromLocalStorage();
+    render();
+  }
+
+  function signOut() {
+    closeAccountModal();
+    closeDrawer();
+    currentUser = null;
+    tasks = [];
+    localStorage.removeItem(SESSION_KEY);
+    authOverlay.classList.remove('hidden');
+    loginForm.reset();
+    registerForm.reset();
+    switchAuthTab('login');
+  }
+
+  function openAccountModal() {
+    if (!currentUser) return;
+    modalAvatarEl.textContent = getInitials(currentUser.name);
+    modalUserNameEl.textContent = currentUser.name;
+    modalUserEmailEl.textContent = currentUser.isGuest ? 'Guest workspace (local only)' : currentUser.email;
+    accountNameInput.value = currentUser.name;
+    accountNameGroup.classList.toggle('hidden', Boolean(currentUser.isGuest));
+    accountSaveBtn.classList.toggle('hidden', Boolean(currentUser.isGuest));
+    accountModal.classList.remove('hidden');
+  }
+
+  function closeAccountModal() {
+    accountModal.classList.add('hidden');
+  }
+
+  authTabs.forEach((btn) => {
+    btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
+  });
+
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAuthError();
+    const email = loginEmailInput.value.trim().toLowerCase();
+    const password = loginPasswordInput.value;
+    const users = loadUsers();
+    const user = users.find((u) => u.email === email);
+
+    if (!user) {
+      showAuthError('No account found with this email.');
+      return;
+    }
+
+    const pwHash = await hashPassword(password);
+    if (user.passwordHash !== pwHash) {
+      showAuthError('Incorrect password. Please try again.');
+      return;
+    }
+
+    enterWorkspace({ id: user.id, name: user.name, email: user.email, isGuest: false });
+    showToast(`Welcome back, ${user.name}`);
+  });
+
+  registerForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAuthError();
+    const name = regNameInput.value.trim();
+    const email = regEmailInput.value.trim().toLowerCase();
+    const password = regPasswordInput.value;
+
+    if (!name || !email || password.length < 4) {
+      showAuthError('Please fill in all fields (password min 4 characters).');
+      return;
+    }
+
+    const users = loadUsers();
+    if (users.some((u) => u.email === email)) {
+      showAuthError('An account with this email already exists.');
+      return;
+    }
+
+    const newUser = {
+      id: generateId(),
+      name,
+      email,
+      passwordHash: await hashPassword(password),
+      createdAt: Date.now(),
+    };
+
+    users.push(newUser);
+    saveUsers(users);
+    enterWorkspace({ id: newUser.id, name: newUser.name, email: newUser.email, isGuest: false });
+    showToast(`Account created for ${newUser.name}`);
+  });
+
+  guestBtn.addEventListener('click', () => {
+    enterWorkspace({ id: 'guest', name: 'Guest', email: 'guest@local', isGuest: true });
+    showToast('Signed in as Guest');
+  });
+
+  userProfileBtn.addEventListener('click', openAccountModal);
+  accountCloseBtn.addEventListener('click', closeAccountModal);
+  accountModal.addEventListener('click', (e) => {
+    if (e.target === accountModal) closeAccountModal();
+  });
+
+  accountForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!currentUser || currentUser.isGuest) return;
+    const newName = accountNameInput.value.trim();
+    if (!newName) return;
+
+    currentUser.name = newName;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+
+    const users = loadUsers();
+    const idx = users.findIndex((u) => u.id === currentUser.id);
+    if (idx !== -1) {
+      users[idx].name = newName;
+      saveUsers(users);
+    }
+
+    renderUserProfile();
+    closeAccountModal();
+    showToast('Profile updated');
+  });
+
+  signoutBtn.addEventListener('click', signOut);
+
+  function initAuth() {
+    try {
+      const rawSession = localStorage.getItem(SESSION_KEY);
+      if (rawSession) {
+        const sessionUser = JSON.parse(rawSession);
+        if (sessionUser && sessionUser.id) {
+          enterWorkspace(sessionUser);
+          return;
+        }
+      }
+    } catch {
+      // ignore corrupted session
+    }
+    authOverlay.classList.remove('hidden');
+  }
+
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !accountModal.classList.contains('hidden')) {
+      closeAccountModal();
+      return;
+    }
     if (e.key === 'Escape' && drawerTaskId) {
       closeDrawer();
       return;
@@ -1060,6 +1314,5 @@
   initTheme();
   formatHeaderDate();
   setViewMode(localStorage.getItem(VIEW_MODE_KEY) || 'list');
-  tasks = loadFromLocalStorage();
-  render();
+  initAuth();
 })();
