@@ -62,6 +62,13 @@
   const navCountActiveEl = document.getElementById('nav-count-active');
   const navCountCompletedEl = document.getElementById('nav-count-completed');
 
+  const ringFillEl = document.getElementById('ring-fill');
+  const ringPercentEl = document.getElementById('ring-percent');
+  const ringStatusEl = document.getElementById('ring-status');
+  const focusOverdueEl = document.getElementById('focus-overdue');
+  const focusHighEl = document.getElementById('focus-high');
+  const catTotalLabelEl = document.getElementById('cat-total-label');
+
   // --- Theme ---
   function applyTheme(theme) {
     htmlEl.setAttribute('data-theme', theme);
@@ -283,9 +290,38 @@
     navCountCompletedEl.textContent = completed;
 
     CATEGORIES.forEach((cat) => {
+      const catCount = tasks.filter((t) => t.category === cat).length;
       const el = document.getElementById(`nav-cat-${cat}`);
-      if (el) el.textContent = tasks.filter((t) => t.category === cat).length;
+      if (el) el.textContent = catCount;
+
+      const barEl = document.getElementById(`bar-${cat}`);
+      const barCountEl = document.getElementById(`bar-count-${cat}`);
+      if (barEl) {
+        const share = total === 0 ? 0 : Math.round((catCount / total) * 100);
+        barEl.style.width = `${share}%`;
+      }
+      if (barCountEl) barCountEl.textContent = catCount;
     });
+
+    const overdueCount = tasks.filter((t) => !t.completed && t.dueDate && t.dueDate < today).length;
+    const highPriorityCount = tasks.filter((t) => !t.completed && t.priority === 'High').length;
+
+    const ringCircumference = 226.2;
+    ringFillEl.style.strokeDashoffset = String(ringCircumference - (ringCircumference * percent) / 100);
+    ringPercentEl.textContent = `${percent}%`;
+    focusOverdueEl.textContent = `${overdueCount} Overdue`;
+    focusHighEl.textContent = `${highPriorityCount} High Priority`;
+    catTotalLabelEl.textContent = `${total} task${total === 1 ? '' : 's'}`;
+
+    if (total === 0) {
+      ringStatusEl.textContent = 'Add tasks to get started';
+    } else if (percent === 100) {
+      ringStatusEl.textContent = 'All caught up! Great work';
+    } else if (percent >= 60) {
+      ringStatusEl.textContent = 'Strong momentum today';
+    } else {
+      ringStatusEl.textContent = `${active} task${active === 1 ? '' : 's'} remaining`;
+    }
 
     statsLabelEl.textContent = `${completed} of ${total} done`;
     statsPercentEl.textContent = `${percent}%`;

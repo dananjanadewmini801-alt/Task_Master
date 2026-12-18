@@ -211,6 +211,64 @@
         </div>
       </section>
 
+      <!-- Bento Analytics Row -->
+      <section class="bento-grid" aria-label="Productivity analytics">
+        <div class="bento-card bento-ring-card">
+          <div class="ring-wrap">
+            <svg class="progress-ring" width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+              <defs>
+                <linearGradient id="ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#5b4ef5" />
+                  <stop offset="100%" stop-color="#10b981" />
+                </linearGradient>
+              </defs>
+              <circle class="ring-track" cx="44" cy="44" r="36" />
+              <circle class="ring-fill" id="ring-fill" cx="44" cy="44" r="36" />
+            </svg>
+            <div class="ring-center">
+              <span class="ring-percent" id="ring-percent">0%</span>
+            </div>
+          </div>
+          <div class="ring-info">
+            <h2 class="bento-title">Daily Momentum</h2>
+            <p class="ring-status" id="ring-status">Add tasks to get started</p>
+            <div class="ring-badges">
+              <span class="mini-pill mini-danger" id="focus-overdue">0 Overdue</span>
+              <span class="mini-pill mini-warn" id="focus-high">0 High Priority</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bento-card bento-category-card">
+          <div class="bento-header">
+            <h2 class="bento-title">Category Breakdown</h2>
+            <span class="bento-caption" id="cat-total-label">0 tasks</span>
+          </div>
+          <div class="cat-bars" id="cat-bars">
+            <div class="cat-bar-row" data-cat="Work">
+              <span class="cat-bar-name"><span class="cat-dot dot-Work"></span>Work</span>
+              <div class="cat-bar-track"><div class="cat-bar-fill fill-Work" id="bar-Work"></div></div>
+              <span class="cat-bar-count" id="bar-count-Work">0</span>
+            </div>
+            <div class="cat-bar-row" data-cat="Personal">
+              <span class="cat-bar-name"><span class="cat-dot dot-Personal"></span>Personal</span>
+              <div class="cat-bar-track"><div class="cat-bar-fill fill-Personal" id="bar-Personal"></div></div>
+              <span class="cat-bar-count" id="bar-count-Personal">0</span>
+            </div>
+            <div class="cat-bar-row" data-cat="Study">
+              <span class="cat-bar-name"><span class="cat-dot dot-Study"></span>Study</span>
+              <div class="cat-bar-track"><div class="cat-bar-fill fill-Study" id="bar-Study"></div></div>
+              <span class="cat-bar-count" id="bar-count-Study">0</span>
+            </div>
+            <div class="cat-bar-row" data-cat="Health">
+              <span class="cat-bar-name"><span class="cat-dot dot-Health"></span>Health</span>
+              <div class="cat-bar-track"><div class="cat-bar-fill fill-Health" id="bar-Health"></div></div>
+              <span class="cat-bar-count" id="bar-count-Health">0</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Main Task Panel -->
       <main class="main-card">
         <form id="task-form" class="task-form" autocomplete="off">
