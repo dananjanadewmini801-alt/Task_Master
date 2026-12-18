@@ -1,0 +1,506 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'taskflow_tasks_v1';
+  const CATEGORIES = ['Work', 'Personal', 'Study', 'Health'];
+
+  // Core state management array
+  let tasks = [];
+  let statusFilter = 'all';
+  let categoryFilter = 'all';
+  let searchQuery = '';
+  let editingTaskId = null;
+  let draggedTaskId = null;
+
+  // DOM Elements
+  const taskForm = document.getElementById('task-form');
+  const taskInput = document.getElementById('task-input');
+  const categorySelect = document.getElementById('category-select');
+  const dueDateInput = document.getElementById('due-date-input');
+  const searchInput = document.getElementById('search-input');
+  const categoryFilterSelect = document.getElementById('category-filter');
+  const statusTabs = document.querySelectorAll('.filter-tab');
+  const taskListEl = document.getElementById('task-list');
+  const emptyStateEl = document.getElementById('empty-state');
+  const emptyTitleEl = document.getElementById('empty-title');
+  const emptySubtitleEl = document.getElementById('empty-subtitle');
+  const clearCompletedBtn = document.getElementById('clear-completed-btn');
+  const dragHintEl = document.getElementById('drag-hint');
+
+  const countAllEl = document.getElementById('count-all');
+  const countActiveEl = document.getElementById('count-active');
+  const countCompletedEl = document.getElementById('count-completed');
+  const statsLabelEl = document.getElementById('stats-label');
+  const statsPercentEl = document.getElementById('stats-percent');
+  const progressFillEl = document.getElementById('progress-fill');
+  const progressTrackEl = document.getElementById('progress-bar-track');
+
+  // --- Persistence Helpers ---
+  function saveToLocalStorage() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    } catch (err) {
+      console.error('Failed to save tasks to localStorage:', err);
+    }
+  }
+
+  function loadFromLocalStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      console.error('Failed to load tasks from localStorage:', err);
+      return [];
+    }
+  }
+
+  // --- Utilities ---
+  function generateId() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    return `task_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function getTodayISO() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function formatDueDate(dateStr) {
+    if (!dateStr) return null;
+    const today = getTodayISO();
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dateObj = new Date(y, m - 1, d);
+    const formatted = dateObj.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+    });
+
+    if (dateStr < today) {
+      return { label: `Overdue · ${formatted}`, state: 'overdue' };
+    }
+    if (dateStr === today) {
+      return { label: 'Due Today', state: 'today' };
+    }
+    return { label: `Due ${formatted}`, state: 'upcoming' };
+  }
+
+  // --- CRUD Operations ---
+  function createTask(title, category, dueDate) {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+
+    const newTask = {
+      id: generateId(),
+      title: trimmed,
+      category: CATEGORIES.includes(category) ? category : 'Work',
+      dueDate: dueDate || '',
+      completed: false,
+      createdAt: Date.now(),
+    };
+
+    tasks.unshift(newTask);
+    saveToLocalStorage();
+    render();
+  }
+
+  function toggleTaskCompletion(id) {
+    const task = tasks.find((t) => t.id === id);
+    if (!task) return;
+
+    task.completed = !task.completed;
+    saveToLocalStorage();
+    render(task.completed ? id : null);
+  }
+
+  function updateTask(id, updates) {
+    const task = tasks.find((t) => t.id === id);
+    if (!task) return;
+
+    const trimmedTitle = (updates.title ?? task.title).trim();
+    if (!trimmedTitle) return;
+
+    task.title = trimmedTitle;
+    if (updates.category && CATEGORIES.includes(updates.category)) {
+      task.category = updates.category;
+    }
+    if (updates.dueDate !== undefined) {
+      task.dueDate = updates.dueDate;
+    }
+
+    editingTaskId = null;
+    saveToLocalStorage();
+    render();
+  }
+
+  function deleteTask(id, listItemEl) {
+    if (listItemEl) {
+      listItemEl.classList.add('removing');
+      setTimeout(() => {
+        tasks = tasks.filter((t) => t.id !== id);
+        if (editingTaskId === id) editingTaskId = null;
+        saveToLocalStorage();
+        render();
+      }, 210);
+    } else {
+      tasks = tasks.filter((t) => t.id !== id);
+      if (editingTaskId === id) editingTaskId = null;
+      saveToLocalStorage();
+      render();
+    }
+  }
+
+  function clearCompletedTasks() {
+    tasks = tasks.filter((t) => !t.completed);
+    saveToLocalStorage();
+    render();
+  }
+
+  // --- Filtering ---
+  function getFilteredTasks() {
+    const query = searchQuery.trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (statusFilter === 'active' && task.completed) return false;
+      if (statusFilter === 'completed' && !task.completed) return false;
+      if (categoryFilter !== 'all' && task.category !== categoryFilter) return false;
+      if (query && !task.title.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }
+
+  // --- Rendering ---
+  function updateStats() {
+    const total = tasks.length;
+    const completed = tasks.filter((t) => t.completed).length;
+    const active = total - completed;
+    const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+    countAllEl.textContent = total;
+    countActiveEl.textContent = active;
+    countCompletedEl.textContent = completed;
+
+    statsLabelEl.textContent = `${completed} of ${total} completed`;
+    statsPercentEl.textContent = `${percent}%`;
+    progressFillEl.style.width = `${percent}%`;
+    progressTrackEl.setAttribute('aria-valuenow', String(percent));
+
+    clearCompletedBtn.disabled = completed === 0;
+  }
+
+  function createTaskElement(task, justCompletedId) {
+    const li = document.createElement('li');
+    li.className = 'task-item';
+    li.dataset.id = task.id;
+    li.draggable = editingTaskId !== task.id;
+
+    if (task.completed) li.classList.add('completed');
+    if (task.id === justCompletedId) li.classList.add('just-completed');
+
+    if (editingTaskId === task.id) {
+      li.appendChild(buildEditForm(task));
+      return li;
+    }
+
+    // Drag Handle
+    const dragHandle = document.createElement('span');
+    dragHandle.className = 'drag-handle';
+    dragHandle.title = 'Drag to reorder';
+    dragHandle.setAttribute('aria-hidden', 'true');
+    dragHandle.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="9" cy="6" r="1.8" />
+        <circle cx="15" cy="6" r="1.8" />
+        <circle cx="9" cy="12" r="1.8" />
+        <circle cx="15" cy="12" r="1.8" />
+        <circle cx="9" cy="18" r="1.8" />
+        <circle cx="15" cy="18" r="1.8" />
+      </svg>
+    `;
+
+    // Checkbox
+    const checkboxWrap = document.createElement('div');
+    checkboxWrap.className = 'task-checkbox-wrap';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'task-checkbox';
+    checkbox.checked = task.completed;
+    checkbox.setAttribute('aria-label', `Mark "${task.title}" as ${task.completed ? 'active' : 'completed'}`);
+    checkbox.addEventListener('change', () => toggleTaskCompletion(task.id));
+
+    const checkboxVisual = document.createElement('div');
+    checkboxVisual.className = 'checkbox-visual';
+    checkboxVisual.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    `;
+
+    checkboxWrap.append(checkbox, checkboxVisual);
+
+    // Content
+    const content = document.createElement('div');
+    content.className = 'task-content';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'task-title';
+    titleEl.textContent = task.title;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'task-meta';
+
+    const catPill = document.createElement('span');
+    catPill.className = `category-pill cat-${task.category}`;
+    catPill.textContent = task.category;
+    metaEl.appendChild(catPill);
+
+    const dueInfo = formatDueDate(task.dueDate);
+    if (dueInfo) {
+      const dueBadge = document.createElement('span');
+      dueBadge.className = `due-badge ${task.completed ? '' : dueInfo.state}`.trim();
+      dueBadge.innerHTML = `
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      `;
+      const dueText = document.createElement('span');
+      dueText.textContent = dueInfo.label;
+      dueBadge.appendChild(dueText);
+      metaEl.appendChild(dueBadge);
+    }
+
+    content.append(titleEl, metaEl);
+
+    // Actions
+    const actions = document.createElement('div');
+    actions.className = 'task-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'icon-btn';
+    editBtn.title = 'Edit task';
+    editBtn.setAttribute('aria-label', `Edit "${task.title}"`);
+    editBtn.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+      </svg>
+    `;
+    editBtn.addEventListener('click', () => {
+      editingTaskId = task.id;
+      render();
+    });
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'icon-btn delete';
+    deleteBtn.title = 'Delete task';
+    deleteBtn.setAttribute('aria-label', `Delete "${task.title}"`);
+    deleteBtn.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+      </svg>
+    `;
+    deleteBtn.addEventListener('click', () => deleteTask(task.id, li));
+
+    actions.append(editBtn, deleteBtn);
+    li.append(dragHandle, checkboxWrap, content, actions);
+
+    attachDragEvents(li, task.id);
+    return li;
+  }
+
+  function buildEditForm(task) {
+    const form = document.createElement('form');
+    form.className = 'edit-form';
+
+    const titleInput = document.createElement('input');
+    titleInput.type = 'text';
+    titleInput.className = 'edit-input';
+    titleInput.value = task.title;
+    titleInput.maxLength = 140;
+    titleInput.required = true;
+
+    const row = document.createElement('div');
+    row.className = 'edit-row';
+
+    const fields = document.createElement('div');
+    fields.className = 'edit-fields';
+
+    const catSelect = document.createElement('select');
+    catSelect.className = 'select-control';
+    CATEGORIES.forEach((cat) => {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat;
+      if (cat === task.category) opt.selected = true;
+      catSelect.appendChild(opt);
+    });
+
+    const dateInput = document.createElement('input');
+    dateInput.type = 'date';
+    dateInput.className = 'date-control';
+    dateInput.value = task.dueDate || '';
+
+    fields.append(catSelect, dateInput);
+
+    const buttons = document.createElement('div');
+    buttons.className = 'edit-buttons';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn-cancel';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', () => {
+      editingTaskId = null;
+      render();
+    });
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'submit';
+    saveBtn.className = 'btn-save';
+    saveBtn.textContent = 'Save';
+
+    buttons.append(cancelBtn, saveBtn);
+    row.append(fields, buttons);
+    form.append(titleInput, row);
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      updateTask(task.id, {
+        title: titleInput.value,
+        category: catSelect.value,
+        dueDate: dateInput.value,
+      });
+    });
+
+    // Auto-focus edit input after mount
+    requestAnimationFrame(() => titleInput.focus());
+
+    return form;
+  }
+
+  // --- Drag & Drop Reordering ---
+  function attachDragEvents(li, taskId) {
+    li.addEventListener('dragstart', (e) => {
+      draggedTaskId = taskId;
+      li.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', taskId);
+    });
+
+    li.addEventListener('dragend', () => {
+      draggedTaskId = null;
+      li.classList.remove('dragging');
+      document.querySelectorAll('.task-item.drag-over').forEach((el) => {
+        el.classList.remove('drag-over');
+      });
+    });
+
+    li.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (!draggedTaskId || draggedTaskId === taskId) return;
+      e.dataTransfer.dropEffect = 'move';
+      li.classList.add('drag-over');
+    });
+
+    li.addEventListener('dragleave', () => {
+      li.classList.remove('drag-over');
+    });
+
+    li.addEventListener('drop', (e) => {
+      e.preventDefault();
+      li.classList.remove('drag-over');
+      if (!draggedTaskId || draggedTaskId === taskId) return;
+
+      const fromIdx = tasks.findIndex((t) => t.id === draggedTaskId);
+      const toIdx = tasks.findIndex((t) => t.id === taskId);
+      if (fromIdx === -1 || toIdx === -1) return;
+
+      const [moved] = tasks.splice(fromIdx, 1);
+      tasks.splice(toIdx, 0, moved);
+      saveToLocalStorage();
+      render();
+    });
+  }
+
+  function render(justCompletedId = null) {
+    updateStats();
+
+    const filtered = getFilteredTasks();
+    taskListEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      emptyStateEl.classList.remove('hidden');
+      if (tasks.length === 0) {
+        emptyTitleEl.textContent = 'No tasks yet';
+        emptySubtitleEl.textContent = 'Add a task above to start tracking your productivity.';
+      } else {
+        emptyTitleEl.textContent = 'No matching tasks';
+        emptySubtitleEl.textContent = 'Try adjusting your search or filter settings.';
+      }
+    } else {
+      emptyStateEl.classList.add('hidden');
+      const fragment = document.createDocumentFragment();
+      filtered.forEach((task) => {
+        fragment.appendChild(createTaskElement(task, justCompletedId));
+      });
+      taskListEl.appendChild(fragment);
+    }
+
+    const isFiltered = statusFilter !== 'all' || categoryFilter !== 'all' || searchQuery.trim() !== '';
+    dragHintEl.textContent = isFiltered
+      ? 'Clear filters to reorder all tasks'
+      : 'Tip: Drag tasks to reorder';
+  }
+
+  // --- Event Listeners ---
+  taskForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    createTask(taskInput.value, categorySelect.value, dueDateInput.value);
+    taskInput.value = '';
+    taskInput.focus();
+  });
+
+  searchInput.addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    render();
+  });
+
+  categoryFilterSelect.addEventListener('change', (e) => {
+    categoryFilter = e.target.value;
+    render();
+  });
+
+  statusTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      statusTabs.forEach((t) => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+      });
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
+      statusFilter = tab.dataset.status;
+      render();
+    });
+  });
+
+  clearCompletedBtn.addEventListener('click', clearCompletedTasks);
+
+  // --- Initialize ---
+  tasks = loadFromLocalStorage();
+  render();
+})();
