@@ -554,16 +554,44 @@
 
       <form id="account-form" class="modal-body">
         <div class="account-summary">
-          <span class="user-avatar user-avatar-lg" id="modal-avatar">G</span>
-          <div>
+          <div class="avatar-upload-wrap">
+            <span class="user-avatar user-avatar-lg" id="modal-avatar">G</span>
+            <input type="file" id="avatar-upload" accept="image/*" class="sr-only" />
+          </div>
+          <div class="account-summary-info">
             <strong id="modal-user-name">Guest</strong>
             <p id="modal-user-email" class="auth-sub">Local workspace</p>
+            <div class="avatar-actions" id="avatar-actions">
+              <label for="avatar-upload" class="btn-link">Change photo</label>
+              <button type="button" id="avatar-remove-btn" class="btn-link btn-link-danger hidden">Remove</button>
+            </div>
           </div>
         </div>
 
-        <div class="auth-field" id="account-name-group">
-          <label for="account-name-input">Display Name</label>
-          <input type="text" id="account-name-input" class="auth-input" maxlength="50" required />
+        <p id="account-error" class="auth-error hidden" role="alert"></p>
+
+        <div id="account-fields" class="account-fields">
+          <div class="auth-field">
+            <label for="account-name-input">Display Name</label>
+            <input type="text" id="account-name-input" class="auth-input" maxlength="50" required />
+          </div>
+
+          <div class="auth-field">
+            <label for="account-email-input">Email</label>
+            <input type="email" id="account-email-input" class="auth-input" required />
+          </div>
+
+          <div class="account-password-grid">
+            <div class="auth-field">
+              <label for="account-new-password">New Password</label>
+              <input type="password" id="account-new-password" class="auth-input" placeholder="Leave blank to keep" minlength="4" />
+            </div>
+
+            <div class="auth-field">
+              <label for="account-confirm-password">Confirm Password</label>
+              <input type="password" id="account-confirm-password" class="auth-input" placeholder="Repeat new password" minlength="4" />
+            </div>
+          </div>
         </div>
 
         <div class="modal-actions">

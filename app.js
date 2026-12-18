@@ -120,10 +120,19 @@
   const modalAvatarEl = document.getElementById('modal-avatar');
   const modalUserNameEl = document.getElementById('modal-user-name');
   const modalUserEmailEl = document.getElementById('modal-user-email');
-  const accountNameGroup = document.getElementById('account-name-group');
+  const avatarUploadInput = document.getElementById('avatar-upload');
+  const avatarActionsEl = document.getElementById('avatar-actions');
+  const avatarRemoveBtn = document.getElementById('avatar-remove-btn');
+  const accountErrorEl = document.getElementById('account-error');
+  const accountFieldsEl = document.getElementById('account-fields');
   const accountNameInput = document.getElementById('account-name-input');
+  const accountEmailInput = document.getElementById('account-email-input');
+  const accountNewPwInput = document.getElementById('account-new-password');
+  const accountConfirmPwInput = document.getElementById('account-confirm-password');
   const accountSaveBtn = document.getElementById('account-save-btn');
   const signoutBtn = document.getElementById('signout-btn');
+
+  let pendingAvatar = null;
 
   // --- Theme ---
   function applyTheme(theme) {
@@ -1142,10 +1151,21 @@
     return parts[0][0].toUpperCase();
   }
 
+  function renderAvatarEl(el, name, avatarUrl) {
+    el.innerHTML = '';
+    if (avatarUrl) {
+      const img = document.createElement('img');
+      img.src = avatarUrl;
+      img.alt = `${name || 'User'} avatar`;
+      el.appendChild(img);
+    } else {
+      el.textContent = getInitials(name);
+    }
+  }
+
   function renderUserProfile() {
     if (!currentUser) return;
-    const initials = getInitials(currentUser.name);
-    userAvatarEl.textContent = initials;
+    renderAvatarEl(userAvatarEl, currentUser.name, currentUser.avatar);
     userNameEl.textContent = currentUser.name;
     userEmailEl.textContent = currentUser.isGuest ? 'Guest workspace' : currentUser.email;
   }
@@ -1171,14 +1191,60 @@
     switchAuthTab('login');
   }
 
+  function showAccountError(msg) {
+    accountErrorEl.textContent = msg;
+    accountErrorEl.classList.remove('hidden');
+  }
+
+  function clearAccountError() {
+    accountErrorEl.textContent = '';
+    accountErrorEl.classList.add('hidden');
+  }
+
+  function resizeImageToDataUrl(file, size = 160) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
   function openAccountModal() {
     if (!currentUser) return;
-    modalAvatarEl.textContent = getInitials(currentUser.name);
+    clearAccountError();
+    const isGuest = Boolean(currentUser.isGuest);
+    pendingAvatar = currentUser.avatar || '';
+
+    renderAvatarEl(modalAvatarEl, currentUser.name, pendingAvatar);
     modalUserNameEl.textContent = currentUser.name;
-    modalUserEmailEl.textContent = currentUser.isGuest ? 'Guest workspace (local only)' : currentUser.email;
+    modalUserEmailEl.textContent = isGuest ? 'Guest workspace (local only)' : currentUser.email;
+
     accountNameInput.value = currentUser.name;
-    accountNameGroup.classList.toggle('hidden', Boolean(currentUser.isGuest));
-    accountSaveBtn.classList.toggle('hidden', Boolean(currentUser.isGuest));
+    accountEmailInput.value = isGuest ? '' : currentUser.email;
+    accountNewPwInput.value = '';
+    accountConfirmPwInput.value = '';
+    avatarUploadInput.value = '';
+
+    avatarActionsEl.classList.toggle('hidden', isGuest);
+    avatarRemoveBtn.classList.toggle('hidden', !pendingAvatar);
+    accountFieldsEl.classList.toggle('hidden', isGuest);
+    accountSaveBtn.classList.toggle('hidden', isGuest);
     accountModal.classList.remove('hidden');
   }
 
@@ -1209,7 +1275,7 @@
       return;
     }
 
-    enterWorkspace({ id: user.id, name: user.name, email: user.email, isGuest: false });
+    enterWorkspace({ id: user.id, name: user.name, email: user.email, avatar: user.avatar || '', isGuest: false });
     showToast(`Welcome back, ${user.name}`);
   });
 
@@ -1256,19 +1322,71 @@
     if (e.target === accountModal) closeAccountModal();
   });
 
-  accountForm.addEventListener('submit', (e) => {
+  avatarUploadInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      pendingAvatar = await resizeImageToDataUrl(file);
+      renderAvatarEl(modalAvatarEl, accountNameInput.value || currentUser.name, pendingAvatar);
+      avatarRemoveBtn.classList.remove('hidden');
+    } catch {
+      showAccountError('Could not process the selected image.');
+    }
+  });
+
+  avatarRemoveBtn.addEventListener('click', () => {
+    pendingAvatar = '';
+    avatarUploadInput.value = '';
+    renderAvatarEl(modalAvatarEl, accountNameInput.value || currentUser.name, '');
+    avatarRemoveBtn.classList.add('hidden');
+  });
+
+  accountForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!currentUser || currentUser.isGuest) return;
-    const newName = accountNameInput.value.trim();
-    if (!newName) return;
+    clearAccountError();
 
-    currentUser.name = newName;
-    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+    const newName = accountNameInput.value.trim();
+    const newEmail = accountEmailInput.value.trim().toLowerCase();
+    const newPw = accountNewPwInput.value;
+    const confirmPw = accountConfirmPwInput.value;
+
+    if (!newName || !newEmail) {
+      showAccountError('Name and email are required.');
+      return;
+    }
+
+    if (newPw || confirmPw) {
+      if (newPw.length < 4) {
+        showAccountError('New password must be at least 4 characters.');
+        return;
+      }
+      if (newPw !== confirmPw) {
+        showAccountError('New passwords do not match.');
+        return;
+      }
+    }
 
     const users = loadUsers();
+    const emailTaken = users.some((u) => u.email === newEmail && u.id !== currentUser.id);
+    if (emailTaken) {
+      showAccountError('That email is already used by another account.');
+      return;
+    }
+
+    currentUser.name = newName;
+    currentUser.email = newEmail;
+    currentUser.avatar = pendingAvatar || '';
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+
     const idx = users.findIndex((u) => u.id === currentUser.id);
     if (idx !== -1) {
       users[idx].name = newName;
+      users[idx].email = newEmail;
+      users[idx].avatar = currentUser.avatar;
+      if (newPw) {
+        users[idx].passwordHash = await hashPassword(newPw);
+      }
       saveUsers(users);
     }
 
