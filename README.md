@@ -20,7 +20,5 @@ A lightweight, responsive task management web application with zero server depen
 ## Getting Started
 
 1. Clone the repository:
-   ```bash
-   git clone https://github.com/<your-username>/<your-repo-name>.git
-   ```
+   
 2. Open `index.html` directly in any modern web browser—no build step or server required.
