@@ -21,6 +21,7 @@
   let searchQuery = '';
   let viewMode = 'list';
   let editingTaskId = null;
+  let drawerTaskId = null;
   let draggedTaskId = null;
   let toastTimer = null;
 
@@ -74,6 +75,23 @@
   const focusOverdueEl = document.getElementById('focus-overdue');
   const focusHighEl = document.getElementById('focus-high');
   const catTotalLabelEl = document.getElementById('cat-total-label');
+
+  // Drawer Elements
+  const drawerBackdrop = document.getElementById('drawer-backdrop');
+  const detailDrawer = document.getElementById('detail-drawer');
+  const drawerCloseBtn = document.getElementById('drawer-close');
+  const drawerDoneBtn = document.getElementById('drawer-done');
+  const drawerDeleteBtn = document.getElementById('drawer-delete');
+  const drawerTitleInput = document.getElementById('drawer-title');
+  const drawerStatusSelect = document.getElementById('drawer-status');
+  const drawerCategorySelect = document.getElementById('drawer-category');
+  const drawerPrioritySelect = document.getElementById('drawer-priority');
+  const drawerDueInput = document.getElementById('drawer-due');
+  const drawerNotesInput = document.getElementById('drawer-notes');
+  const drawerSubtaskProgress = document.getElementById('drawer-subtask-progress');
+  const subtaskForm = document.getElementById('subtask-form');
+  const subtaskInput = document.getElementById('subtask-input');
+  const subtaskListEl = document.getElementById('subtask-list');
 
   // --- Theme ---
   function applyTheme(theme) {
@@ -415,6 +433,8 @@
     const titleEl = document.createElement('div');
     titleEl.className = 'task-title';
     titleEl.textContent = task.title;
+    titleEl.title = 'Click to view details & subtasks';
+    titleEl.addEventListener('click', () => openDrawer(task.id));
 
     const metaEl = document.createElement('div');
     metaEl.className = 'task-meta';
@@ -450,6 +470,14 @@
       dueText.textContent = dueInfo.label;
       dueBadge.appendChild(dueText);
       metaEl.appendChild(dueBadge);
+    }
+
+    if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
+      const doneSubs = task.subtasks.filter((s) => s.done).length;
+      const subPill = document.createElement('span');
+      subPill.className = 'subtask-pill';
+      subPill.textContent = `${doneSubs}/${task.subtasks.length} subtasks`;
+      metaEl.appendChild(subPill);
     }
 
     content.append(titleEl, metaEl);
@@ -633,6 +661,8 @@
     const titleEl = document.createElement('div');
     titleEl.className = 'board-card-title';
     titleEl.textContent = task.title;
+    titleEl.title = 'Click to view details & subtasks';
+    titleEl.addEventListener('click', () => openDrawer(task.id));
 
     const actions = document.createElement('div');
     actions.className = 'board-card-actions';
@@ -694,6 +724,14 @@
       dueBadge.className = `due-badge ${task.completed ? '' : dueInfo.state}`.trim();
       dueBadge.textContent = dueInfo.label;
       meta.appendChild(dueBadge);
+    }
+
+    if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
+      const doneSubs = task.subtasks.filter((s) => s.done).length;
+      const subPill = document.createElement('span');
+      subPill.className = 'subtask-pill';
+      subPill.textContent = `${doneSubs}/${task.subtasks.length} subtasks`;
+      meta.appendChild(subPill);
     }
 
     card.append(top, meta);
@@ -857,7 +895,161 @@
 
   clearCompletedBtn.addEventListener('click', clearCompletedTasks);
 
+  // --- Task Detail Drawer ---
+  function openDrawer(taskId) {
+    const task = tasks.find((t) => t.id === taskId);
+    if (!task) return;
+
+    drawerTaskId = taskId;
+    if (!Array.isArray(task.subtasks)) task.subtasks = [];
+
+    drawerTitleInput.value = task.title;
+    drawerStatusSelect.value = getTaskBoardStatus(task);
+    drawerCategorySelect.value = task.category;
+    drawerPrioritySelect.value = PRIORITIES.includes(task.priority) ? task.priority : 'Medium';
+    drawerDueInput.value = task.dueDate || '';
+    drawerNotesInput.value = task.notes || '';
+
+    renderSubtasks(task);
+
+    detailDrawer.classList.add('open');
+    drawerBackdrop.classList.add('open');
+    detailDrawer.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeDrawer() {
+    drawerTaskId = null;
+    detailDrawer.classList.remove('open');
+    drawerBackdrop.classList.remove('open');
+    detailDrawer.setAttribute('aria-hidden', 'true');
+  }
+
+  function renderSubtasks(task) {
+    const subs = Array.isArray(task.subtasks) ? task.subtasks : [];
+    const doneCount = subs.filter((s) => s.done).length;
+    drawerSubtaskProgress.textContent = `${doneCount}/${subs.length}`;
+
+    subtaskListEl.innerHTML = '';
+    subs.forEach((sub) => {
+      const li = document.createElement('li');
+      li.className = `subtask-item${sub.done ? ' done' : ''}`;
+
+      const label = document.createElement('label');
+      label.className = 'subtask-label';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = sub.done;
+      cb.addEventListener('change', () => {
+        sub.done = cb.checked;
+        saveToLocalStorage();
+        renderSubtasks(task);
+        render();
+      });
+
+      const span = document.createElement('span');
+      span.className = 'subtask-text';
+      span.textContent = sub.title;
+
+      label.append(cb, span);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'icon-btn delete';
+      delBtn.setAttribute('aria-label', `Remove subtask "${sub.title}"`);
+      delBtn.innerHTML = `
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      `;
+      delBtn.addEventListener('click', () => {
+        task.subtasks = task.subtasks.filter((s) => s.id !== sub.id);
+        saveToLocalStorage();
+        renderSubtasks(task);
+        render();
+      });
+
+      li.append(label, delBtn);
+      subtaskListEl.appendChild(li);
+    });
+  }
+
+  drawerCloseBtn.addEventListener('click', closeDrawer);
+  drawerDoneBtn.addEventListener('click', closeDrawer);
+  drawerBackdrop.addEventListener('click', closeDrawer);
+
+  drawerTitleInput.addEventListener('change', () => {
+    const task = tasks.find((t) => t.id === drawerTaskId);
+    const val = drawerTitleInput.value.trim();
+    if (!task || !val) return;
+    task.title = val;
+    saveToLocalStorage();
+    render();
+  });
+
+  drawerStatusSelect.addEventListener('change', () => {
+    if (!drawerTaskId) return;
+    moveTaskToStatus(drawerTaskId, drawerStatusSelect.value);
+  });
+
+  drawerCategorySelect.addEventListener('change', () => {
+    const task = tasks.find((t) => t.id === drawerTaskId);
+    if (!task) return;
+    task.category = drawerCategorySelect.value;
+    saveToLocalStorage();
+    render();
+  });
+
+  drawerPrioritySelect.addEventListener('change', () => {
+    const task = tasks.find((t) => t.id === drawerTaskId);
+    if (!task) return;
+    task.priority = drawerPrioritySelect.value;
+    saveToLocalStorage();
+    render();
+  });
+
+  drawerDueInput.addEventListener('change', () => {
+    const task = tasks.find((t) => t.id === drawerTaskId);
+    if (!task) return;
+    task.dueDate = drawerDueInput.value;
+    saveToLocalStorage();
+    render();
+  });
+
+  drawerNotesInput.addEventListener('input', () => {
+    const task = tasks.find((t) => t.id === drawerTaskId);
+    if (!task) return;
+    task.notes = drawerNotesInput.value;
+    saveToLocalStorage();
+  });
+
+  subtaskForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const task = tasks.find((t) => t.id === drawerTaskId);
+    const text = subtaskInput.value.trim();
+    if (!task || !text) return;
+
+    if (!Array.isArray(task.subtasks)) task.subtasks = [];
+    task.subtasks.push({ id: generateId(), title: text, done: false });
+    subtaskInput.value = '';
+    saveToLocalStorage();
+    renderSubtasks(task);
+    render();
+  });
+
+  drawerDeleteBtn.addEventListener('click', () => {
+    if (!drawerTaskId) return;
+    const idToDelete = drawerTaskId;
+    closeDrawer();
+    deleteTask(idToDelete);
+  });
+
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drawerTaskId) {
+      closeDrawer();
+      return;
+    }
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
       e.preventDefault();
       searchInput.focus();
