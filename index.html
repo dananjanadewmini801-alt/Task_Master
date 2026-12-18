@@ -169,6 +169,28 @@
         </div>
 
         <div class="topbar-right">
+          <div class="view-switcher" role="group" aria-label="View mode">
+            <button type="button" class="view-btn active" data-mode="list" aria-pressed="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <circle cx="4" cy="6" r="1" />
+                <circle cx="4" cy="12" r="1" />
+                <circle cx="4" cy="18" r="1" />
+              </svg>
+              <span>List</span>
+            </button>
+            <button type="button" class="view-btn" data-mode="board" aria-pressed="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="5" height="16" rx="1" />
+                <rect x="10" y="4" width="5" height="11" rx="1" />
+                <rect x="17" y="4" width="5" height="14" rx="1" />
+              </svg>
+              <span>Board</span>
+            </button>
+          </div>
+
           <div class="search-box">
             <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8" />
@@ -320,6 +342,33 @@
 
         <!-- Task List Container -->
         <ul id="task-list" class="task-list" aria-live="polite"></ul>
+
+        <!-- Kanban Board Container -->
+        <div id="board-view" class="board-view hidden" aria-live="polite">
+          <div class="board-column" data-col-status="todo">
+            <div class="board-col-header">
+              <span class="board-col-title"><span class="col-dot dot-todo"></span>To Do</span>
+              <span class="board-col-count" id="board-count-todo">0</span>
+            </div>
+            <div class="board-col-list" id="board-list-todo"></div>
+          </div>
+
+          <div class="board-column" data-col-status="in_progress">
+            <div class="board-col-header">
+              <span class="board-col-title"><span class="col-dot dot-progress"></span>In Progress</span>
+              <span class="board-col-count" id="board-count-in_progress">0</span>
+            </div>
+            <div class="board-col-list" id="board-list-in_progress"></div>
+          </div>
+
+          <div class="board-column" data-col-status="completed">
+            <div class="board-col-header">
+              <span class="board-col-title"><span class="col-dot dot-done"></span>Completed</span>
+              <span class="board-col-count" id="board-count-completed">0</span>
+            </div>
+            <div class="board-col-list" id="board-list-completed"></div>
+          </div>
+        </div>
 
         <!-- Empty State -->
         <div id="empty-state" class="empty-state hidden">

@@ -3,8 +3,10 @@
 
   const STORAGE_KEY = 'taskflow_tasks_v1';
   const THEME_KEY = 'taskflow_theme_v1';
+  const VIEW_MODE_KEY = 'taskflow_viewmode_v1';
   const CATEGORIES = ['Work', 'Personal', 'Study', 'Health'];
   const PRIORITIES = ['High', 'Medium', 'Low'];
+  const BOARD_STATUSES = ['todo', 'in_progress', 'completed'];
   const VIEW_TITLES = {
     all: 'All Tasks',
     today: 'Due Today',
@@ -17,6 +19,7 @@
   let statusFilter = 'all';
   let categoryFilter = 'all';
   let searchQuery = '';
+  let viewMode = 'list';
   let editingTaskId = null;
   let draggedTaskId = null;
   let toastTimer = null;
@@ -42,6 +45,9 @@
   const dueDateInput = document.getElementById('due-date-input');
   const searchInput = document.getElementById('search-input');
   const taskListEl = document.getElementById('task-list');
+  const boardViewEl = document.getElementById('board-view');
+  const viewModeBtns = document.querySelectorAll('.view-btn[data-mode]');
+  const boardColumns = document.querySelectorAll('.board-column[data-col-status]');
   const emptyStateEl = document.getElementById('empty-state');
   const emptyTitleEl = document.getElementById('empty-title');
   const emptySubtitleEl = document.getElementById('empty-subtitle');
@@ -186,6 +192,7 @@
       priority: PRIORITIES.includes(priority) ? priority : 'Medium',
       dueDate: dueDate || '',
       completed: false,
+      status: 'todo',
       createdAt: Date.now(),
     };
 
@@ -200,9 +207,28 @@
     if (!task) return;
 
     task.completed = !task.completed;
+    task.status = task.completed ? 'completed' : 'todo';
     saveToLocalStorage();
     render(task.completed ? id : null);
     showToast(task.completed ? 'Task completed' : 'Task reopened');
+  }
+
+  function getTaskBoardStatus(task) {
+    if (task.completed) return 'completed';
+    return task.status === 'in_progress' ? 'in_progress' : 'todo';
+  }
+
+  function moveTaskToStatus(id, newStatus) {
+    const task = tasks.find((t) => t.id === id);
+    if (!task || !BOARD_STATUSES.includes(newStatus)) return;
+
+    task.status = newStatus;
+    task.completed = newStatus === 'completed';
+    saveToLocalStorage();
+    render(task.completed ? id : null);
+
+    const labels = { todo: 'To Do', in_progress: 'In Progress', completed: 'Completed' };
+    showToast(`Moved to ${labels[newStatus]}`);
   }
 
   function updateTask(id, updates) {
@@ -594,11 +620,150 @@
     });
   }
 
+  function createBoardCardElement(task) {
+    const card = document.createElement('div');
+    card.className = 'board-card';
+    card.dataset.id = task.id;
+    card.draggable = true;
+    if (task.completed) card.classList.add('completed');
+
+    const top = document.createElement('div');
+    top.className = 'board-card-top';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'board-card-title';
+    titleEl.textContent = task.title;
+
+    const actions = document.createElement('div');
+    actions.className = 'board-card-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'icon-btn';
+    editBtn.title = 'Edit task';
+    editBtn.setAttribute('aria-label', `Edit "${task.title}"`);
+    editBtn.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+      </svg>
+    `;
+    editBtn.addEventListener('click', () => {
+      setViewMode('list');
+      editingTaskId = task.id;
+      render();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'icon-btn delete';
+    delBtn.title = 'Delete task';
+    delBtn.setAttribute('aria-label', `Delete "${task.title}"`);
+    delBtn.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      </svg>
+    `;
+    delBtn.addEventListener('click', () => deleteTask(task.id));
+
+    actions.append(editBtn, delBtn);
+    top.append(titleEl, actions);
+
+    const meta = document.createElement('div');
+    meta.className = 'board-card-meta';
+
+    const catPill = document.createElement('span');
+    catPill.className = `category-pill cat-${task.category}`;
+    catPill.textContent = task.category;
+    meta.appendChild(catPill);
+
+    const priority = PRIORITIES.includes(task.priority) ? task.priority : 'Medium';
+    const prioPill = document.createElement('span');
+    prioPill.className = `priority-pill prio-${priority}`;
+    const prioDot = document.createElement('span');
+    prioDot.className = 'priority-dot';
+    const prioText = document.createElement('span');
+    prioText.textContent = priority;
+    prioPill.append(prioDot, prioText);
+    meta.appendChild(prioPill);
+
+    const dueInfo = formatDueDate(task.dueDate);
+    if (dueInfo) {
+      const dueBadge = document.createElement('span');
+      dueBadge.className = `due-badge ${task.completed ? '' : dueInfo.state}`.trim();
+      dueBadge.textContent = dueInfo.label;
+      meta.appendChild(dueBadge);
+    }
+
+    card.append(top, meta);
+
+    card.addEventListener('dragstart', (e) => {
+      draggedTaskId = task.id;
+      card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', task.id);
+    });
+
+    card.addEventListener('dragend', () => {
+      draggedTaskId = null;
+      card.classList.remove('dragging');
+      boardColumns.forEach((col) => col.classList.remove('col-drag-over'));
+    });
+
+    return card;
+  }
+
+  function renderBoardView(filtered) {
+    BOARD_STATUSES.forEach((status) => {
+      const listEl = document.getElementById(`board-list-${status}`);
+      const countEl = document.getElementById(`board-count-${status}`);
+      const colTasks = filtered.filter((t) => getTaskBoardStatus(t) === status);
+
+      if (countEl) countEl.textContent = colTasks.length;
+      if (!listEl) return;
+
+      listEl.innerHTML = '';
+      if (colTasks.length === 0) {
+        const emptyCol = document.createElement('div');
+        emptyCol.className = 'board-empty-col';
+        emptyCol.textContent = 'Drop tasks here';
+        listEl.appendChild(emptyCol);
+      } else {
+        const frag = document.createDocumentFragment();
+        colTasks.forEach((task) => frag.appendChild(createBoardCardElement(task)));
+        listEl.appendChild(frag);
+      }
+    });
+  }
+
+  function setViewMode(mode) {
+    viewMode = mode === 'board' ? 'board' : 'list';
+    localStorage.setItem(VIEW_MODE_KEY, viewMode);
+    viewModeBtns.forEach((btn) => {
+      const active = btn.dataset.mode === viewMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
   function render(justCompletedId = null) {
     updateStats();
 
     const filtered = getFilteredTasks();
     taskListEl.innerHTML = '';
+
+    if (viewMode === 'board') {
+      taskListEl.classList.add('hidden');
+      emptyStateEl.classList.add('hidden');
+      boardViewEl.classList.remove('hidden');
+      renderBoardView(filtered);
+      dragHintEl.textContent = 'Drag cards across columns to update status';
+      return;
+    }
+
+    boardViewEl.classList.add('hidden');
+    taskListEl.classList.remove('hidden');
 
     if (filtered.length === 0) {
       emptyStateEl.classList.remove('hidden');
@@ -629,6 +794,34 @@
   mobileMenuBtn.addEventListener('click', openSidebar);
   sidebarCloseBtn.addEventListener('click', closeSidebar);
   sidebarBackdrop.addEventListener('click', closeSidebar);
+
+  viewModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setViewMode(btn.dataset.mode);
+      render();
+    });
+  });
+
+  boardColumns.forEach((col) => {
+    col.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (!draggedTaskId) return;
+      col.classList.add('col-drag-over');
+    });
+
+    col.addEventListener('dragleave', (e) => {
+      if (!col.contains(e.relatedTarget)) {
+        col.classList.remove('col-drag-over');
+      }
+    });
+
+    col.addEventListener('drop', (e) => {
+      e.preventDefault();
+      col.classList.remove('col-drag-over');
+      if (!draggedTaskId) return;
+      moveTaskToStatus(draggedTaskId, col.dataset.colStatus);
+    });
+  });
 
   viewNavItems.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -674,6 +867,7 @@
   // --- Initialize ---
   initTheme();
   formatHeaderDate();
+  setViewMode(localStorage.getItem(VIEW_MODE_KEY) || 'list');
   tasks = loadFromLocalStorage();
   render();
 })();
