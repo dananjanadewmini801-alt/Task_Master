@@ -2007,3 +2007,35 @@ body {
   justify-content: space-between;
   padding-top: 6px;
 }
+
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.auth-info {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  line-height: 1.4;
+}
+
+.auth-info.hidden,
+.auth-reset-fields.hidden {
+  display: none;
+}
+
+.auth-reset-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-back-link {
+  align-self: center;
+  margin-top: 2px;
+}

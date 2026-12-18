@@ -107,6 +107,12 @@
   const regNameInput = document.getElementById('reg-name');
   const regEmailInput = document.getElementById('reg-email');
   const regPasswordInput = document.getElementById('reg-password');
+  const forgotPwBtn = document.getElementById('forgot-pw-btn');
+  const resetForm = document.getElementById('reset-form');
+  const resetEmailInput = document.getElementById('reset-email');
+  const resetNewPwInput = document.getElementById('reset-new-password');
+  const resetConfirmPwInput = document.getElementById('reset-confirm-password');
+  const backToLoginBtn = document.getElementById('back-to-login-btn');
   const guestBtn = document.getElementById('guest-btn');
 
   const userProfileBtn = document.getElementById('user-profile-btn');
@@ -1143,6 +1149,22 @@
     });
     loginForm.classList.toggle('hidden', tab !== 'login');
     registerForm.classList.toggle('hidden', tab !== 'register');
+    resetForm.classList.add('hidden');
+  }
+
+  function openResetForm() {
+    clearAuthError();
+    resetForm.reset();
+    resetEmailInput.value = loginEmailInput.value.trim();
+
+    loginForm.classList.add('hidden');
+    registerForm.classList.add('hidden');
+    resetForm.classList.remove('hidden');
+    if (resetEmailInput.value) {
+      resetNewPwInput.focus();
+    } else {
+      resetEmailInput.focus();
+    }
   }
 
   function getInitials(name) {
@@ -1314,6 +1336,44 @@
   guestBtn.addEventListener('click', () => {
     enterWorkspace({ id: 'guest', name: 'Guest', email: 'guest@local', isGuest: true });
     showToast('Signed in as Guest');
+  });
+
+  forgotPwBtn.addEventListener('click', openResetForm);
+  backToLoginBtn.addEventListener('click', () => switchAuthTab('login'));
+
+  resetForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAuthError();
+
+    const email = resetEmailInput.value.trim().toLowerCase();
+    const newPw = resetNewPwInput.value;
+    const confirmPw = resetConfirmPwInput.value;
+    const users = loadUsers();
+    const idx = users.findIndex((u) => u.email === email);
+
+    if (idx === -1) {
+      showAuthError('No account found with this email.');
+      return;
+    }
+
+    if (newPw.length < 4) {
+      showAuthError('New password must be at least 4 characters.');
+      return;
+    }
+
+    if (newPw !== confirmPw) {
+      showAuthError('Passwords do not match.');
+      return;
+    }
+
+    users[idx].passwordHash = await hashPassword(newPw);
+    saveUsers(users);
+
+    switchAuthTab('login');
+    loginEmailInput.value = email;
+    loginPasswordInput.value = '';
+    loginPasswordInput.focus();
+    showToast('Password reset! You can now sign in.');
   });
 
   userProfileBtn.addEventListener('click', openAccountModal);
