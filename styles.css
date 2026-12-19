@@ -859,6 +859,42 @@ body {
   color: var(--success);
 }
 
+.view-banner--Work {
+  border-left: 4px solid #3b82f6;
+}
+.view-banner--Work .view-banner-icon,
+.view-banner--Work .view-banner-badge {
+  background: rgba(59, 130, 246, 0.14);
+  color: #3b82f6;
+}
+
+.view-banner--Personal {
+  border-left: 4px solid #8b5cf6;
+}
+.view-banner--Personal .view-banner-icon,
+.view-banner--Personal .view-banner-badge {
+  background: rgba(139, 92, 246, 0.14);
+  color: #8b5cf6;
+}
+
+.view-banner--Study {
+  border-left: 4px solid #f59e0b;
+}
+.view-banner--Study .view-banner-icon,
+.view-banner--Study .view-banner-badge {
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+}
+
+.view-banner--Health {
+  border-left: 4px solid #10b981;
+}
+.view-banner--Health .view-banner-icon,
+.view-banner--Health .view-banner-badge {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+}
+
 /* Main Card */
 .main-card {
   background: var(--bg-surface);
@@ -2435,4 +2471,162 @@ body {
 .auth-back-link {
   align-self: center;
   margin-top: 2px;
+}
+
+/* =========================================================
+   Distinct Per-Tab Workspace Interfaces
+   ========================================================= */
+
+/* 1. DUE TODAY: 2-Column Split Agenda (Left Composer | Right Schedule) */
+.workspace[data-active-view="today"] .main-card {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  grid-template-rows: 1fr auto;
+  align-items: start;
+}
+
+.workspace[data-active-view="today"] .task-form {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  height: 100%;
+  border-bottom: none;
+  border-right: 1px solid var(--border-color);
+  justify-content: flex-start;
+}
+
+.workspace[data-active-view="today"] .form-row-main,
+.workspace[data-active-view="today"] .form-row-meta {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.workspace[data-active-view="today"] .field-group {
+  justify-content: space-between;
+}
+
+.workspace[data-active-view="today"] .btn-add {
+  justify-content: center;
+  width: 100%;
+}
+
+.workspace[data-active-view="today"] .task-list,
+.workspace[data-active-view="today"] .board-view,
+.workspace[data-active-view="today"] .empty-state {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.workspace[data-active-view="today"] .list-footer {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.workspace[data-active-view="today"] .task-item {
+  border-left: 3px solid var(--warning);
+}
+
+/* 2. IN PROGRESS: Floating Sprint Cards Layout */
+.workspace[data-active-view="active"] .main-card {
+  border-top: 3px solid var(--accent);
+}
+
+.workspace[data-active-view="active"] .task-list:not(.hidden) {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-page);
+}
+
+.workspace[data-active-view="active"] .task-item {
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 3. COMPLETED: 2-Column Achievement Card Grid */
+.workspace[data-active-view="completed"] .main-card {
+  border-top: 3px solid var(--success);
+}
+
+.workspace[data-active-view="completed"] .task-list:not(.hidden) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding: 18px 20px;
+  background: var(--bg-page);
+}
+
+.workspace[data-active-view="completed"] .task-item {
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--success);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.workspace[data-active-view="completed"] .drag-handle {
+  display: none;
+}
+
+/* 4. CATEGORIES: 2-Column Project Space (Left List | Right Quick Add) */
+.workspace[data-active-view="category"] .main-card {
+  display: grid;
+  grid-template-columns: 1fr 290px;
+  grid-template-rows: 1fr auto;
+  align-items: start;
+}
+
+.workspace[data-active-view="category"] .task-list,
+.workspace[data-active-view="category"] .board-view,
+.workspace[data-active-view="category"] .empty-state {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.workspace[data-active-view="category"] .list-footer {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.workspace[data-active-view="category"] .task-form {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  height: 100%;
+  border-bottom: none;
+  border-left: 1px solid var(--border-color);
+}
+
+.workspace[data-active-view="category"] .form-row-main,
+.workspace[data-active-view="category"] .form-row-meta {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.workspace[data-active-view="category"] .field-group {
+  justify-content: space-between;
+}
+
+.workspace[data-active-view="category"] .btn-add {
+  justify-content: center;
+  width: 100%;
+}
+
+/* Responsive fallback for custom tab layouts */
+@media (max-width: 920px) {
+  .workspace[data-active-view="today"] .main-card,
+  .workspace[data-active-view="category"] .main-card {
+    display: block;
+  }
+
+  .workspace[data-active-view="today"] .task-form,
+  .workspace[data-active-view="category"] .task-form {
+    border-right: none;
+    border-left: none;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .workspace[data-active-view="completed"] .task-list:not(.hidden) {
+    grid-template-columns: 1fr;
+  }
 }

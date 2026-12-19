@@ -32,6 +32,7 @@
   // DOM Elements
   const htmlEl = document.documentElement;
   const dashboardLayout = document.getElementById('dashboard-layout');
+  const workspaceEl = document.querySelector('.workspace');
   const sidebar = document.getElementById('sidebar');
   const sidebarBackdrop = document.getElementById('sidebar-backdrop');
   const mobileMenuBtn = document.getElementById('mobile-menu-btn');
@@ -868,10 +869,39 @@
     });
   }
 
+  const CATEGORY_META = {
+    Work: {
+      title: 'Work Workspace',
+      sub: 'Projects, meetings, and professional deliverables.',
+      icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" /></svg>`,
+    },
+    Personal: {
+      title: 'Personal Life',
+      sub: 'Errands, home goals, and everyday reminders.',
+      icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>`,
+    },
+    Study: {
+      title: 'Study & Learning',
+      sub: 'Courses, reading lists, and skill-building goals.',
+      icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg>`,
+    },
+    Health: {
+      title: 'Health & Wellness',
+      sub: 'Workouts, habits, and self-care routines.',
+      icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>`,
+    },
+  };
+
   function updateViewChrome() {
     const today = getTodayISO();
-    const isOverview = statusFilter === 'all';
+    const isOverview = statusFilter === 'all' && categoryFilter === 'all';
     const isCompletedView = statusFilter === 'completed';
+
+    if (workspaceEl) {
+      workspaceEl.dataset.activeView =
+        statusFilter === 'all' && categoryFilter !== 'all' ? 'category' : statusFilter;
+      workspaceEl.dataset.activeCategory = categoryFilter;
+    }
 
     kpiSectionEl.classList.toggle('hidden', !isOverview);
     bentoSectionEl.classList.toggle('hidden', !isOverview);
@@ -879,6 +909,18 @@
 
     if (isOverview) {
       viewBannerEl.classList.add('hidden');
+      return;
+    }
+
+    if (statusFilter === 'all' && categoryFilter !== 'all') {
+      const catTasks = tasks.filter((t) => t.category === categoryFilter);
+      const catDone = catTasks.filter((t) => t.completed).length;
+      const meta = CATEGORY_META[categoryFilter];
+      viewBannerEl.className = `view-banner view-banner--${categoryFilter}`;
+      viewBannerIconEl.innerHTML = meta ? meta.icon : '';
+      viewBannerTitleEl.textContent = meta ? meta.title : categoryFilter;
+      viewBannerSubEl.textContent = meta ? meta.sub : '';
+      viewBannerBadgeEl.textContent = `${catDone}/${catTasks.length} completed`;
       return;
     }
 
@@ -946,9 +988,15 @@
 
     if (filtered.length === 0) {
       emptyStateEl.classList.remove('hidden');
-      if (searchQuery.trim() !== '' || categoryFilter !== 'all') {
+      if (searchQuery.trim() !== '') {
         emptyTitleEl.textContent = 'No matching tasks';
-        emptySubtitleEl.textContent = 'Try adjusting your search or category filter.';
+        emptySubtitleEl.textContent = 'Try adjusting your search query.';
+      } else if (categoryFilter !== 'all' && statusFilter === 'all') {
+        emptyTitleEl.textContent = `No ${categoryFilter} tasks yet`;
+        emptySubtitleEl.textContent = `Add a task above — it's preset to ${categoryFilter}.`;
+      } else if (categoryFilter !== 'all') {
+        emptyTitleEl.textContent = `No matching ${categoryFilter} tasks`;
+        emptySubtitleEl.textContent = 'Try switching views or adding a new task.';
       } else if (statusFilter === 'today') {
         emptyTitleEl.textContent = 'Nothing due today';
         emptySubtitleEl.textContent = 'Add a task above — its due date is preset to today.';
@@ -1031,6 +1079,9 @@
       catNavItems.forEach((el) => el.classList.remove('active'));
       btn.classList.add('active');
       categoryFilter = btn.dataset.category;
+      if (categoryFilter !== 'all') {
+        categorySelect.value = categoryFilter;
+      }
       closeSidebar();
       render();
     });
