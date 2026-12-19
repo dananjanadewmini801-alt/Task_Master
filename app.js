@@ -6,6 +6,7 @@
   const VIEW_MODE_KEY = 'taskflow_viewmode_v1';
   const USERS_KEY = 'taskflow_users_v1';
   const SESSION_KEY = 'taskflow_session_v1';
+  const SIDEBAR_KEY = 'taskflow_sidebar_v1';
   const CATEGORIES = ['Work', 'Personal', 'Study', 'Health'];
   const PRIORITIES = ['High', 'Medium', 'Low'];
   const BOARD_STATUSES = ['todo', 'in_progress', 'completed'];
@@ -30,6 +31,7 @@
 
   // DOM Elements
   const htmlEl = document.documentElement;
+  const dashboardLayout = document.getElementById('dashboard-layout');
   const sidebar = document.getElementById('sidebar');
   const sidebarBackdrop = document.getElementById('sidebar-backdrop');
   const mobileMenuBtn = document.getElementById('mobile-menu-btn');
@@ -168,6 +170,25 @@
   function closeSidebar() {
     sidebar.classList.remove('open');
     sidebarBackdrop.classList.remove('show');
+  }
+
+  function initSidebarState() {
+    if (localStorage.getItem(SIDEBAR_KEY) === 'collapsed') {
+      dashboardLayout.classList.add('sidebar-collapsed');
+    }
+  }
+
+  function toggleSidebar() {
+    if (window.innerWidth <= 920) {
+      if (sidebar.classList.contains('open')) {
+        closeSidebar();
+      } else {
+        openSidebar();
+      }
+      return;
+    }
+    const collapsed = dashboardLayout.classList.toggle('sidebar-collapsed');
+    localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'expanded');
   }
 
   // --- Toast ---
@@ -883,8 +904,8 @@
 
   // --- Event Listeners ---
   themeToggleBtn.addEventListener('click', toggleTheme);
-  mobileMenuBtn.addEventListener('click', openSidebar);
-  sidebarCloseBtn.addEventListener('click', closeSidebar);
+  mobileMenuBtn.addEventListener('click', toggleSidebar);
+  sidebarCloseBtn.addEventListener('click', toggleSidebar);
   sidebarBackdrop.addEventListener('click', closeSidebar);
 
   viewModeBtns.forEach((btn) => {
@@ -1490,6 +1511,7 @@
 
   // --- Initialize ---
   initTheme();
+  initSidebarState();
   formatHeaderDate();
   setViewMode(localStorage.getItem(VIEW_MODE_KEY) || 'list');
   initAuth();
