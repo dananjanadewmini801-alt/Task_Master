@@ -1,4 +1,4 @@
-# TaskFlow — Dynamic Task Manager & Productivity Tracker
+# TaskMaster — Dynamic Task Manager & Productivity Tracker
 
 A lightweight, responsive task management web application with zero server dependencies. Built with vanilla JavaScript (ES6+), semantic HTML5, and CSS3 transitions, all tasks are persisted locally in the browser using the `localStorage` API.
 

@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'taskflow_tasks_v1';
+  const PROJECTS_KEY = 'taskflow_projects_v1';
   const THEME_KEY = 'taskflow_theme_v1';
   const VIEW_MODE_KEY = 'taskflow_viewmode_v1';
   const USERS_KEY = 'taskflow_users_v1';
@@ -15,15 +16,18 @@
     today: 'Due Today',
     active: 'In Progress',
     completed: 'Completed Tasks',
+    projects: 'Projects',
     reports: 'Completion Reports',
   };
 
   // Core state management array
   let tasks = [];
+  let projects = [];
   let currentUser = null;
   let statusFilter = 'all';
   let categoryFilter = 'all';
   let quickFilter = 'none';
+  let projectFilter = 'all';
   let reportPeriod = 'daily';
   let searchQuery = '';
   let viewMode = 'list';
@@ -92,6 +96,21 @@
   const reportChartEl = document.getElementById('report-chart');
   const reportLogCountEl = document.getElementById('report-log-count');
   const reportLogListEl = document.getElementById('report-log-list');
+
+  // Projects Elements
+  const projectsSectionEl = document.getElementById('projects-section');
+  const projectTabs = document.querySelectorAll('.project-tab[data-proj-filter]');
+  const projCountAllEl = document.getElementById('proj-count-all');
+  const projCountActiveEl = document.getElementById('proj-count-active');
+  const projCountCompletedEl = document.getElementById('proj-count-completed');
+  const projectsSummaryLabelEl = document.getElementById('projects-summary-label');
+  const projectForm = document.getElementById('project-form');
+  const projectTitleInput = document.getElementById('project-title-input');
+  const projectCategorySelect = document.getElementById('project-category-select');
+  const projectDueInput = document.getElementById('project-due-input');
+  const projectsGridEl = document.getElementById('projects-grid');
+  const projectsEmptyEl = document.getElementById('projects-empty');
+  const navCountProjectsEl = document.getElementById('nav-count-projects');
 
   const kpiTotalEl = document.getElementById('kpi-total');
   const kpiActiveEl = document.getElementById('kpi-active');
@@ -264,6 +283,32 @@
       return Array.isArray(parsed) ? parsed : [];
     } catch (err) {
       console.error('Failed to load tasks from localStorage:', err);
+      return [];
+    }
+  }
+
+  function getProjectsStorageKey() {
+    if (currentUser && !currentUser.isGuest) {
+      return `${PROJECTS_KEY}_${currentUser.id}`;
+    }
+    return PROJECTS_KEY;
+  }
+
+  function saveProjects() {
+    try {
+      localStorage.setItem(getProjectsStorageKey(), JSON.stringify(projects));
+    } catch (err) {
+      console.error('Failed to save projects:', err);
+    }
+  }
+
+  function loadProjects() {
+    try {
+      const raw = localStorage.getItem(getProjectsStorageKey());
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
       return [];
     }
   }
@@ -1368,9 +1413,182 @@
     showToast(`Exported ${reportPeriod} report CSV`);
   }
 
+  // --- Projects Management ---
+  function createProject(title, category, dueDate) {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    projects.unshift({
+      id: generateId(),
+      title: trimmed,
+      category: CATEGORIES.includes(category) ? category : 'Work',
+      dueDate: dueDate || '',
+      completed: false,
+      milestones: [],
+      createdAt: Date.now(),
+    });
+    saveProjects();
+    renderProjects();
+    showToast('Project created');
+  }
+
+  function toggleProjectComplete(projectId) {
+    const proj = projects.find((p) => p.id === projectId);
+    if (!proj) return;
+    proj.completed = !proj.completed;
+    saveProjects();
+    renderProjects();
+    showToast(proj.completed ? 'Project marked as completed!' : 'Project reopened');
+  }
+
+  function deleteProject(projectId) {
+    projects = projects.filter((p) => p.id !== projectId);
+    saveProjects();
+    renderProjects();
+    showToast('Project deleted');
+  }
+
+  function renderProjects() {
+    const total = projects.length;
+    const done = projects.filter((p) => p.completed).length;
+    const active = total - done;
+
+    if (navCountProjectsEl) navCountProjectsEl.textContent = total;
+    if (projCountAllEl) projCountAllEl.textContent = total;
+    if (projCountActiveEl) projCountActiveEl.textContent = active;
+    if (projCountCompletedEl) projCountCompletedEl.textContent = done;
+    if (projectsSummaryLabelEl) projectsSummaryLabelEl.textContent = `${done} of ${total} projects completed`;
+
+    if (!projectsGridEl || !projectsEmptyEl) return;
+
+    const query = searchQuery.trim().toLowerCase();
+    const filtered = projects.filter((p) => {
+      if (projectFilter === 'active' && p.completed) return false;
+      if (projectFilter === 'completed' && !p.completed) return false;
+      if (query && !p.title.toLowerCase().includes(query)) return false;
+      return true;
+    });
+
+    projectsGridEl.innerHTML = '';
+    if (filtered.length === 0) {
+      projectsEmptyEl.classList.remove('hidden');
+      return;
+    }
+
+    projectsEmptyEl.classList.add('hidden');
+    filtered.forEach((proj) => {
+      const card = document.createElement('article');
+      card.className = `project-card${proj.completed ? ' completed' : ''}`;
+
+      const ms = Array.isArray(proj.milestones) ? proj.milestones : [];
+      const msDone = ms.filter((m) => m.done).length;
+      const pct = proj.completed ? 100 : (ms.length === 0 ? 0 : Math.round((msDone / ms.length) * 100));
+
+      const dueInfo = formatDueDate(proj.dueDate);
+      const dueHtml = dueInfo
+        ? `<span class="due-badge ${proj.completed ? '' : dueInfo.state}">${dueInfo.label}</span>`
+        : '';
+
+      card.innerHTML = `
+        <div class="project-card-head">
+          <h3 class="project-card-title"></h3>
+          <span class="project-status-pill">${proj.completed ? 'Completed' : 'In Progress'}</span>
+        </div>
+        <div class="project-card-meta">
+          <span class="category-pill cat-${proj.category}">${proj.category}</span>
+          ${dueHtml}
+        </div>
+        <div class="project-progress-wrap">
+          <div class="project-progress-head">
+            <span>${ms.length > 0 ? `${msDone}/${ms.length} milestones` : 'No milestones yet'}</span>
+            <span>${pct}%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: ${pct}%"></div>
+          </div>
+        </div>
+        <div class="project-milestones">
+          <form class="milestone-form" autocomplete="off">
+            <input type="text" class="milestone-input" placeholder="Add milestone..." maxlength="80" />
+            <button type="submit" class="btn-save">Add</button>
+          </form>
+          <ul class="milestone-list"></ul>
+        </div>
+        <div class="project-card-footer">
+          <button type="button" class="icon-btn delete" title="Delete project" aria-label="Delete project">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            </svg>
+          </button>
+          <button type="button" class="btn-complete-project">
+            ${proj.completed ? 'Reopen Project' : 'Complete Project'}
+          </button>
+        </div>
+      `;
+
+      card.querySelector('.project-card-title').textContent = proj.title;
+
+      const msForm = card.querySelector('.milestone-form');
+      const msInput = card.querySelector('.milestone-input');
+      const msList = card.querySelector('.milestone-list');
+
+      ms.forEach((m) => {
+        const li = document.createElement('li');
+        li.className = `milestone-item${m.done ? ' done' : ''}`;
+        const label = document.createElement('label');
+        label.className = 'milestone-label';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = m.done;
+        cb.addEventListener('change', () => {
+          m.done = cb.checked;
+          if (ms.length > 0 && ms.every((item) => item.done)) {
+            proj.completed = true;
+            showToast('All milestones done — Project completed!');
+          }
+          saveProjects();
+          renderProjects();
+        });
+        const span = document.createElement('span');
+        span.textContent = m.title;
+        label.append(cb, span);
+
+        const delMs = document.createElement('button');
+        delMs.type = 'button';
+        delMs.className = 'icon-btn delete';
+        delMs.innerHTML = '×';
+        delMs.addEventListener('click', () => {
+          proj.milestones = proj.milestones.filter((item) => item.id !== m.id);
+          saveProjects();
+          renderProjects();
+        });
+
+        li.append(label, delMs);
+        msList.appendChild(li);
+      });
+
+      msForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = msInput.value.trim();
+        if (!text) return;
+        if (!Array.isArray(proj.milestones)) proj.milestones = [];
+        proj.milestones.push({ id: generateId(), title: text, done: false });
+        saveProjects();
+        renderProjects();
+      });
+
+      card.querySelector('.btn-complete-project').addEventListener('click', () => toggleProjectComplete(proj.id));
+      card.querySelector('.project-card-footer .delete').addEventListener('click', () => deleteProject(proj.id));
+
+      projectsGridEl.appendChild(card);
+    });
+  }
+
   function updateViewChrome() {
     const today = getTodayISO();
     const isReportsView = statusFilter === 'reports';
+    const isProjectsView = statusFilter === 'projects';
+    const isSpecialView = isReportsView || isProjectsView;
     const isOverview = statusFilter === 'all' && categoryFilter === 'all';
     const isCompletedView = statusFilter === 'completed';
 
@@ -1381,13 +1599,14 @@
     }
 
     if (reportsSectionEl) reportsSectionEl.classList.toggle('hidden', !isReportsView);
-    if (mainCardEl) mainCardEl.classList.toggle('hidden', isReportsView);
+    if (projectsSectionEl) projectsSectionEl.classList.toggle('hidden', !isProjectsView);
+    if (mainCardEl) mainCardEl.classList.toggle('hidden', isSpecialView);
 
-    kpiSectionEl.classList.toggle('hidden', !isOverview || isReportsView);
-    bentoSectionEl.classList.toggle('hidden', !isOverview || isReportsView);
-    taskForm.classList.toggle('hidden', isCompletedView || isReportsView);
+    kpiSectionEl.classList.toggle('hidden', !isOverview || isSpecialView);
+    bentoSectionEl.classList.toggle('hidden', !isOverview || isSpecialView);
+    taskForm.classList.toggle('hidden', isCompletedView || isSpecialView);
 
-    if (isOverview || isReportsView) {
+    if (isOverview || isSpecialView) {
       viewBannerEl.classList.add('hidden');
       return;
     }
@@ -1453,6 +1672,11 @@
 
     if (statusFilter === 'reports') {
       renderReports();
+      return;
+    }
+
+    if (statusFilter === 'projects') {
+      renderProjects();
       return;
     }
 
@@ -1641,6 +1865,28 @@
       document.title = `TaskFlow - ${periodLabel} Completion Report`;
       window.print();
       document.title = originalTitle;
+    });
+  }
+
+  projectTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      projectTabs.forEach((t) => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+      });
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
+      projectFilter = tab.dataset.projFilter;
+      renderProjects();
+    });
+  });
+
+  if (projectForm) {
+    projectForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      createProject(projectTitleInput.value, projectCategorySelect.value, projectDueInput.value);
+      projectTitleInput.value = '';
+      projectTitleInput.focus();
     });
   }
 
@@ -1897,6 +2143,8 @@
     authOverlay.classList.add('hidden');
     renderUserProfile();
     tasks = loadFromLocalStorage();
+    projects = loadProjects();
+    if (navCountProjectsEl) navCountProjectsEl.textContent = projects.length;
     render();
   }
 
@@ -1905,6 +2153,7 @@
     closeDrawer();
     currentUser = null;
     tasks = [];
+    projects = [];
     localStorage.removeItem(SESSION_KEY);
     authOverlay.classList.remove('hidden');
     loginForm.reset();
