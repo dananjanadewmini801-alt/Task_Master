@@ -1297,7 +1297,7 @@ body::before {
   grid-template-columns: repeat(3, 1fr);
   gap: 14px;
   padding: 18px 20px;
-  background: var(--bg-page);
+  background: transparent;
 }
 
 .board-view.hidden {
@@ -2822,7 +2822,7 @@ body::before {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--bg-page);
+  background: transparent;
 }
 
 .workspace[data-active-view="active"] .task-item {
@@ -2842,7 +2842,7 @@ body::before {
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
   padding: 18px 20px;
-  background: var(--bg-page);
+  background: transparent;
 }
 
 .workspace[data-active-view="completed"] .task-item {

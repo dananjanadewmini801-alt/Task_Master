@@ -1693,9 +1693,9 @@
     }
 
     boardViewEl.classList.add('hidden');
-    taskListEl.classList.remove('hidden');
 
     if (filtered.length === 0) {
+      taskListEl.classList.add('hidden');
       emptyStateEl.classList.remove('hidden');
       if (searchQuery.trim() !== '') {
         emptyTitleEl.textContent = 'No matching tasks';
@@ -1720,6 +1720,7 @@
         emptySubtitleEl.textContent = 'Add a task above to start tracking your productivity.';
       }
     } else {
+      taskListEl.classList.remove('hidden');
       emptyStateEl.classList.add('hidden');
       const fragment = document.createDocumentFragment();
       filtered.forEach((task) => {
