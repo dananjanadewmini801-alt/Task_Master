@@ -15,6 +15,7 @@
     today: 'Due Today',
     active: 'In Progress',
     completed: 'Completed Tasks',
+    reports: 'Completion Reports',
   };
 
   // Core state management array
@@ -23,6 +24,7 @@
   let statusFilter = 'all';
   let categoryFilter = 'all';
   let quickFilter = 'none';
+  let reportPeriod = 'daily';
   let searchQuery = '';
   let viewMode = 'list';
   let editingTaskId = null;
@@ -70,6 +72,26 @@
   const viewBannerTitleEl = document.getElementById('view-banner-title');
   const viewBannerSubEl = document.getElementById('view-banner-sub');
   const viewBannerBadgeEl = document.getElementById('view-banner-badge');
+  const mainCardEl = document.querySelector('.main-card');
+
+  // Reports Elements
+  const reportsSectionEl = document.getElementById('reports-section');
+  const reportTabs = document.querySelectorAll('.report-tab[data-period]');
+  const reportRangeLabelEl = document.getElementById('report-range-label');
+  const exportCsvBtn = document.getElementById('export-csv-btn');
+  const exportPdfBtn = document.getElementById('export-pdf-btn');
+  const repCompletedEl = document.getElementById('rep-completed');
+  const repCompletedSubEl = document.getElementById('rep-completed-sub');
+  const repRateEl = document.getElementById('rep-rate');
+  const repRateSubEl = document.getElementById('rep-rate-sub');
+  const repTopCatEl = document.getElementById('rep-top-cat');
+  const repTopCatSubEl = document.getElementById('rep-top-cat-sub');
+  const repHighDoneEl = document.getElementById('rep-high-done');
+  const reportChartTitleEl = document.getElementById('report-chart-title');
+  const reportChartCaptionEl = document.getElementById('report-chart-caption');
+  const reportChartEl = document.getElementById('report-chart');
+  const reportLogCountEl = document.getElementById('report-log-count');
+  const reportLogListEl = document.getElementById('report-log-list');
 
   const kpiTotalEl = document.getElementById('kpi-total');
   const kpiActiveEl = document.getElementById('kpi-active');
@@ -311,6 +333,7 @@
 
     task.completed = !task.completed;
     task.status = task.completed ? 'completed' : 'todo';
+    task.completedAt = task.completed ? Date.now() : null;
     saveToLocalStorage();
     render(task.completed ? id : null);
     showToast(task.completed ? 'Task completed' : 'Task reopened');
@@ -327,6 +350,7 @@
 
     task.status = newStatus;
     task.completed = newStatus === 'completed';
+    task.completedAt = task.completed ? (task.completedAt || Date.now()) : null;
     saveToLocalStorage();
     render(task.completed ? id : null);
 
@@ -955,8 +979,250 @@
     },
   };
 
+  // --- Reports (Daily / Weekly / Monthly) ---
+  function getCompletionTimestamp(task) {
+    return task.completedAt || task.createdAt || Date.now();
+  }
+
+  function getPeriodWindow(period) {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+    if (period === 'daily') {
+      return {
+        start: startOfToday,
+        end: startOfToday + 86400000,
+        label: now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
+        sub: 'completed today',
+      };
+    }
+
+    if (period === 'weekly') {
+      const start = startOfToday - 6 * 86400000;
+      const startDate = new Date(start);
+      return {
+        start,
+        end: startOfToday + 86400000,
+        label: `${startDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${now.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+        sub: 'last 7 days',
+      };
+    }
+
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
+    return {
+      start: startOfMonth,
+      end: endOfMonth,
+      label: now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+      sub: 'this month',
+    };
+  }
+
+  function getReportData(period) {
+    const win = getPeriodWindow(period);
+    const completedInPeriod = tasks.filter((t) => {
+      if (!t.completed) return false;
+      const ts = getCompletionTimestamp(t);
+      return ts >= win.start && ts < win.end;
+    });
+
+    const createdInPeriod = tasks.filter((t) => {
+      const ts = t.createdAt || Date.now();
+      return ts >= win.start && ts < win.end;
+    });
+
+    const denom = Math.max(createdInPeriod.length, completedInPeriod.length);
+    const rate = denom === 0 ? 0 : Math.round((completedInPeriod.length / denom) * 100);
+    const highDone = completedInPeriod.filter((t) => t.priority === 'High').length;
+
+    const catCounts = {};
+    CATEGORIES.forEach((c) => { catCounts[c] = 0; });
+    completedInPeriod.forEach((t) => {
+      if (catCounts[t.category] !== undefined) catCounts[t.category] += 1;
+    });
+
+    let topCat = '—';
+    let topCatCount = 0;
+    Object.entries(catCounts).forEach(([cat, count]) => {
+      if (count > topCatCount) {
+        topCat = cat;
+        topCatCount = count;
+      }
+    });
+
+    // Build chart buckets
+    let buckets = [];
+    if (period === 'daily') {
+      reportChartTitleEl.textContent = "Today's Completions by Category";
+      reportChartCaptionEl.textContent = `${completedInPeriod.length} completed today`;
+      buckets = CATEGORIES.map((cat) => ({
+        label: cat,
+        value: catCounts[cat],
+      }));
+    } else if (period === 'weekly') {
+      reportChartTitleEl.textContent = '7-Day Completion Trend';
+      reportChartCaptionEl.textContent = `${completedInPeriod.length} completed this week`;
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      for (let i = 6; i >= 0; i -= 1) {
+        const dayStart = startOfToday - i * 86400000;
+        const dayEnd = dayStart + 86400000;
+        const dayLabel = new Date(dayStart).toLocaleDateString(undefined, { weekday: 'short' });
+        const val = completedInPeriod.filter((t) => {
+          const ts = getCompletionTimestamp(t);
+          return ts >= dayStart && ts < dayEnd;
+        }).length;
+        buckets.push({ label: dayLabel, value: val });
+      }
+    } else {
+      reportChartTitleEl.textContent = 'Monthly Weekly Breakdown';
+      reportChartCaptionEl.textContent = `${completedInPeriod.length} completed this month`;
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      for (let w = 0; w < 5; w += 1) {
+        const startDay = w * 7 + 1;
+        if (startDay > daysInMonth) break;
+        const endDay = Math.min(startDay + 6, daysInMonth);
+        const wStart = new Date(year, month, startDay).getTime();
+        const wEnd = new Date(year, month, endDay + 1).getTime();
+        const val = completedInPeriod.filter((t) => {
+          const ts = getCompletionTimestamp(t);
+          return ts >= wStart && ts < wEnd;
+        }).length;
+        buckets.push({ label: `W${w + 1} (${startDay}-${endDay})`, value: val });
+      }
+    }
+
+    return {
+      win,
+      completedInPeriod,
+      rate,
+      highDone,
+      topCat,
+      topCatCount,
+      buckets,
+    };
+  }
+
+  function renderReports() {
+    const data = getReportData(reportPeriod);
+    reportRangeLabelEl.textContent = data.win.label;
+    repCompletedEl.textContent = data.completedInPeriod.length;
+    repCompletedSubEl.textContent = data.win.sub;
+    repRateEl.textContent = `${data.rate}%`;
+    repRateSubEl.textContent = data.win.sub;
+    repTopCatEl.textContent = data.topCat;
+    repTopCatSubEl.textContent = data.topCatCount > 0 ? `${data.topCatCount} completed` : 'no completions yet';
+    repHighDoneEl.textContent = data.highDone;
+
+    // Render bar chart
+    const maxVal = Math.max(1, ...data.buckets.map((b) => b.value));
+    reportChartEl.innerHTML = '';
+    data.buckets.forEach((b) => {
+      const col = document.createElement('div');
+      col.className = 'chart-col';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'chart-bar-wrap';
+
+      const valEl = document.createElement('span');
+      valEl.className = 'chart-value';
+      valEl.textContent = b.value;
+
+      const bar = document.createElement('div');
+      bar.className = 'chart-bar';
+      const pct = b.value === 0 ? 3 : Math.max(10, Math.round((b.value / maxVal) * 100));
+      bar.style.height = `${pct}%`;
+      bar.title = `${b.label}: ${b.value} completed`;
+
+      wrap.append(valEl, bar);
+
+      const lbl = document.createElement('span');
+      lbl.className = 'chart-label';
+      lbl.textContent = b.label;
+
+      col.append(wrap, lbl);
+      reportChartEl.appendChild(col);
+    });
+
+    // Render completed tasks log
+    const sorted = [...data.completedInPeriod].sort(
+      (a, b) => getCompletionTimestamp(b) - getCompletionTimestamp(a)
+    );
+    reportLogCountEl.textContent = `${sorted.length} item${sorted.length === 1 ? '' : 's'}`;
+    reportLogListEl.innerHTML = '';
+
+    if (sorted.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'report-empty';
+      empty.textContent = `No tasks completed for this ${reportPeriod} period yet.`;
+      reportLogListEl.appendChild(empty);
+      return;
+    }
+
+    sorted.forEach((task) => {
+      const item = document.createElement('div');
+      item.className = 'report-log-item';
+
+      const title = document.createElement('span');
+      title.className = 'report-log-title';
+      title.textContent = task.title;
+
+      const meta = document.createElement('div');
+      meta.className = 'report-log-meta';
+
+      const cat = document.createElement('span');
+      cat.className = `category-pill cat-${task.category}`;
+      cat.textContent = task.category;
+
+      const dateSpan = document.createElement('span');
+      dateSpan.className = 'report-log-date';
+      dateSpan.textContent = new Date(getCompletionTimestamp(task)).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      });
+
+      meta.append(cat, dateSpan);
+      item.append(title, meta);
+      reportLogListEl.appendChild(item);
+    });
+  }
+
+  function exportReportsCsv() {
+    const data = getReportData(reportPeriod);
+    if (data.completedInPeriod.length === 0) {
+      showToast('No completed tasks in this period to export');
+      return;
+    }
+
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = [['Title', 'Category', 'Priority', 'Due Date', 'Completed Date']];
+    data.completedInPeriod.forEach((t) => {
+      rows.push([
+        t.title,
+        t.category,
+        t.priority || 'Medium',
+        t.dueDate || '',
+        new Date(getCompletionTimestamp(t)).toISOString().slice(0, 10),
+      ]);
+    });
+
+    const csv = rows.map((r) => r.map(escapeCsv).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `taskflow-${reportPeriod}-report.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${reportPeriod} report CSV`);
+  }
+
   function updateViewChrome() {
     const today = getTodayISO();
+    const isReportsView = statusFilter === 'reports';
     const isOverview = statusFilter === 'all' && categoryFilter === 'all';
     const isCompletedView = statusFilter === 'completed';
 
@@ -966,11 +1232,14 @@
       workspaceEl.dataset.activeCategory = categoryFilter;
     }
 
-    kpiSectionEl.classList.toggle('hidden', !isOverview);
-    bentoSectionEl.classList.toggle('hidden', !isOverview);
-    taskForm.classList.toggle('hidden', isCompletedView);
+    if (reportsSectionEl) reportsSectionEl.classList.toggle('hidden', !isReportsView);
+    if (mainCardEl) mainCardEl.classList.toggle('hidden', isReportsView);
 
-    if (isOverview) {
+    kpiSectionEl.classList.toggle('hidden', !isOverview || isReportsView);
+    bentoSectionEl.classList.toggle('hidden', !isOverview || isReportsView);
+    taskForm.classList.toggle('hidden', isCompletedView || isReportsView);
+
+    if (isOverview || isReportsView) {
       viewBannerEl.classList.add('hidden');
       return;
     }
@@ -1033,6 +1302,11 @@
   function render(justCompletedId = null) {
     updateStats();
     updateViewChrome();
+
+    if (statusFilter === 'reports') {
+      renderReports();
+      return;
+    }
 
     const filtered = getFilteredTasks();
     taskListEl.innerHTML = '';
@@ -1194,6 +1468,33 @@
   });
 
   clearCompletedBtn.addEventListener('click', clearCompletedTasks);
+
+  reportTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      reportTabs.forEach((t) => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+      });
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
+      reportPeriod = tab.dataset.period;
+      renderReports();
+    });
+  });
+
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener('click', exportReportsCsv);
+  }
+
+  if (exportPdfBtn) {
+    exportPdfBtn.addEventListener('click', () => {
+      const originalTitle = document.title;
+      const periodLabel = reportPeriod.charAt(0).toUpperCase() + reportPeriod.slice(1);
+      document.title = `TaskFlow - ${periodLabel} Completion Report`;
+      window.print();
+      document.title = originalTitle;
+    });
+  }
 
   // --- Task Detail Drawer ---
   function openDrawer(taskId) {
