@@ -153,6 +153,13 @@
   const userAvatarEl = document.getElementById('user-avatar');
   const userNameEl = document.getElementById('user-name');
   const userEmailEl = document.getElementById('user-email');
+  const welcomeTitleEl = document.getElementById('welcome-title');
+  const headerDateTextEl = document.getElementById('header-date-text');
+  const notifBtn = document.getElementById('notif-btn');
+  const notifBadgeEl = document.getElementById('notif-badge');
+  const notifDropdownEl = document.getElementById('notif-dropdown');
+  const notifSummaryEl = document.getElementById('notif-summary');
+  const notifListEl = document.getElementById('notif-list');
 
   const accountModal = document.getElementById('account-modal');
   const accountCloseBtn = document.getElementById('account-close');
@@ -284,6 +291,14 @@
       month: 'short',
       day: 'numeric',
     });
+    if (headerDateTextEl) {
+      headerDateTextEl.textContent = now.toLocaleDateString(undefined, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
   }
 
   function formatDueDate(dateStr) {
@@ -525,6 +540,51 @@
 
     const baseTitle = VIEW_TITLES[statusFilter] || 'All Tasks';
     viewTitleEl.textContent = categoryFilter === 'all' ? baseTitle : `${baseTitle} · ${categoryFilter}`;
+    renderNotifications();
+  }
+
+  function renderNotifications() {
+    if (!notifListEl || !notifBadgeEl || !notifSummaryEl) return;
+    const today = getTodayISO();
+    const overdueTasks = tasks.filter((t) => !t.completed && t.dueDate && t.dueDate < today);
+    const todayTasks = tasks.filter((t) => !t.completed && t.dueDate === today);
+    const alerts = [
+      ...overdueTasks.map((t) => ({ task: t, kind: 'overdue', sub: `Overdue · ${t.dueDate}` })),
+      ...todayTasks.map((t) => ({ task: t, kind: 'today', sub: 'Due Today' })),
+    ];
+
+    notifBadgeEl.textContent = alerts.length;
+    notifBadgeEl.classList.toggle('hidden', alerts.length === 0);
+    notifSummaryEl.textContent = `${alerts.length} alert${alerts.length === 1 ? '' : 's'}`;
+
+    notifListEl.innerHTML = '';
+    if (alerts.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'notif-empty';
+      empty.textContent = "You're all caught up! No urgent deadlines.";
+      notifListEl.appendChild(empty);
+      return;
+    }
+
+    alerts.forEach(({ task, kind, sub }) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'notif-item';
+      btn.innerHTML = `
+        <span class="notif-dot ${kind}"></span>
+        <span>
+          <span class="notif-item-title"></span>
+          <span class="notif-item-sub">${sub} · ${task.category}</span>
+        </span>
+      `;
+      btn.querySelector('.notif-item-title').textContent = task.title;
+      btn.addEventListener('click', () => {
+        notifDropdownEl.classList.add('hidden');
+        notifBtn.setAttribute('aria-expanded', 'false');
+        openDrawer(task.id);
+      });
+      notifListEl.appendChild(btn);
+    });
   }
 
   function createTaskElement(task, justCompletedId) {
@@ -1825,6 +1885,10 @@
     renderAvatarEl(userAvatarEl, currentUser.name, currentUser.avatar);
     userNameEl.textContent = currentUser.name;
     userEmailEl.textContent = currentUser.isGuest ? 'Guest workspace' : currentUser.email;
+    if (welcomeTitleEl) {
+      const firstName = (currentUser.name || 'Guest').trim().split(/\s+/)[0];
+      welcomeTitleEl.textContent = `Welcome ${firstName}`;
+    }
   }
 
   function enterWorkspace(user) {
@@ -2108,7 +2172,28 @@
     authOverlay.classList.remove('hidden');
   }
 
+  if (notifBtn && notifDropdownEl) {
+    notifBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = notifDropdownEl.classList.contains('hidden');
+      notifDropdownEl.classList.toggle('hidden', !willOpen);
+      notifBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!notifDropdownEl.classList.contains('hidden') && !notifDropdownEl.contains(e.target) && e.target !== notifBtn) {
+        notifDropdownEl.classList.add('hidden');
+        notifBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && notifDropdownEl && !notifDropdownEl.classList.contains('hidden')) {
+      notifDropdownEl.classList.add('hidden');
+      notifBtn.setAttribute('aria-expanded', 'false');
+      return;
+    }
     if (e.key === 'Escape' && !accountModal.classList.contains('hidden')) {
       closeAccountModal();
       return;

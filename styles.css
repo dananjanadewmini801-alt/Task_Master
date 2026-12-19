@@ -380,15 +380,197 @@ body {
   min-width: 0;
 }
 
+/* User Welcome Greeting */
+.welcome-banner {
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.welcome-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.welcome-sub {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.welcome-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-date-pill {
+  height: 38px;
+  padding: 0 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+}
+
+.notif-wrap {
+  position: relative;
+}
+
+.notif-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+
+.notif-btn:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--bg-page);
+}
+
+.notif-badge.hidden {
+  display: none;
+}
+
+.notif-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 300px;
+  max-width: 90vw;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  z-index: 45;
+  overflow: hidden;
+  animation: taskSlideIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.notif-dropdown.hidden {
+  display: none;
+}
+
+.notif-header {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.notif-list {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.notif-item {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  padding: 10px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.notif-item:last-child {
+  border-bottom: none;
+}
+
+.notif-item:hover {
+  background: var(--bg-subtle);
+}
+
+.notif-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.notif-dot.overdue { background: var(--danger); }
+.notif-dot.today { background: var(--warning); }
+
+.notif-item-title {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: block;
+}
+
+.notif-item-sub {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.notif-empty {
+  padding: 24px 14px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
 @media (min-width: 1200px) {
   .workspace[data-active-view="all"] {
     display: grid;
     grid-template-columns: 1fr 360px;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     column-gap: 20px;
     align-content: start;
   }
 
+  .workspace[data-active-view="all"] .welcome-banner,
   .workspace[data-active-view="all"] .topbar,
   .workspace[data-active-view="all"] .kpi-grid {
     grid-column: 1 / -1;
@@ -396,13 +578,13 @@ body {
 
   .workspace[data-active-view="all"] .main-card {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 4;
     align-self: start;
   }
 
   .workspace[data-active-view="all"] .bento-grid {
     grid-column: 2;
-    grid-row: 3;
+    grid-row: 4;
     grid-template-columns: 1fr;
     align-self: start;
     margin-bottom: 0;
@@ -3088,6 +3270,7 @@ body {
   .sidebar,
   .sidebar-backdrop,
   .mobile-menu-btn,
+  .welcome-right,
   .topbar-right,
   .report-tabs,
   .btn-export,
