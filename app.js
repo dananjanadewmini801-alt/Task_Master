@@ -1050,17 +1050,47 @@
       }
     });
 
-    // Build chart buckets
+    // Build multi-category chart buckets (4 lines: Work, Personal, Study, Health)
+    const CATEGORY_COLORS = {
+      Work: '#3b82f6',
+      Personal: '#8b5cf6',
+      Study: '#f59e0b',
+      Health: '#10b981',
+    };
+
+    const countByCategoryInRange = (startTs, endTs) => {
+      const counts = {};
+      CATEGORIES.forEach((cat) => {
+        counts[cat] = completedInPeriod.filter((t) => {
+          if (t.category !== cat) return false;
+          const ts = getCompletionTimestamp(t);
+          return ts >= startTs && ts < endTs;
+        }).length;
+      });
+      return counts;
+    };
+
     let buckets = [];
     if (period === 'daily') {
       reportChartTitleEl.textContent = "Today's Completions by Category";
       reportChartCaptionEl.textContent = `${completedInPeriod.length} completed today`;
-      buckets = CATEGORIES.map((cat) => ({
-        label: cat,
-        value: catCounts[cat],
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const blocks = [
+        { label: 'Night (0-6h)', startH: 0, endH: 6 },
+        { label: 'Morning (6-12h)', startH: 6, endH: 12 },
+        { label: 'Afternoon (12-18h)', startH: 12, endH: 18 },
+        { label: 'Evening (18-24h)', startH: 18, endH: 24 },
+      ];
+      buckets = blocks.map((blk) => ({
+        label: blk.label,
+        counts: countByCategoryInRange(
+          startOfToday + blk.startH * 3600000,
+          startOfToday + blk.endH * 3600000
+        ),
       }));
     } else if (period === 'weekly') {
-      reportChartTitleEl.textContent = '7-Day Completion Trend';
+      reportChartTitleEl.textContent = '7-Day Trend by Category';
       reportChartCaptionEl.textContent = `${completedInPeriod.length} completed this week`;
       const now = new Date();
       const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -1068,14 +1098,13 @@
         const dayStart = startOfToday - i * 86400000;
         const dayEnd = dayStart + 86400000;
         const dayLabel = new Date(dayStart).toLocaleDateString(undefined, { weekday: 'short' });
-        const val = completedInPeriod.filter((t) => {
-          const ts = getCompletionTimestamp(t);
-          return ts >= dayStart && ts < dayEnd;
-        }).length;
-        buckets.push({ label: dayLabel, value: val });
+        buckets.push({
+          label: dayLabel,
+          counts: countByCategoryInRange(dayStart, dayEnd),
+        });
       }
     } else {
-      reportChartTitleEl.textContent = 'Monthly Weekly Breakdown';
+      reportChartTitleEl.textContent = 'Monthly Trend by Category';
       reportChartCaptionEl.textContent = `${completedInPeriod.length} completed this month`;
       const now = new Date();
       const year = now.getFullYear();
@@ -1087,11 +1116,10 @@
         const endDay = Math.min(startDay + 6, daysInMonth);
         const wStart = new Date(year, month, startDay).getTime();
         const wEnd = new Date(year, month, endDay + 1).getTime();
-        const val = completedInPeriod.filter((t) => {
-          const ts = getCompletionTimestamp(t);
-          return ts >= wStart && ts < wEnd;
-        }).length;
-        buckets.push({ label: `W${w + 1} (${startDay}-${endDay})`, value: val });
+        buckets.push({
+          label: `W${w + 1} (${startDay}-${endDay})`,
+          counts: countByCategoryInRange(wStart, wEnd),
+        });
       }
     }
 
@@ -1103,6 +1131,7 @@
       topCat,
       topCatCount,
       buckets,
+      CATEGORY_COLORS,
     };
   }
 
@@ -1117,35 +1146,94 @@
     repTopCatSubEl.textContent = data.topCatCount > 0 ? `${data.topCatCount} completed` : 'no completions yet';
     repHighDoneEl.textContent = data.highDone;
 
-    // Render bar chart
-    const maxVal = Math.max(1, ...data.buckets.map((b) => b.value));
-    reportChartEl.innerHTML = '';
-    data.buckets.forEach((b) => {
-      const col = document.createElement('div');
-      col.className = 'chart-col';
+    // Render 4-Lane Colored Category Sparkline Chart (square-root global scaling so 1 < 4 is clear without flattening to 0)
+    const buckets = data.buckets;
+    const allValues = buckets.flatMap((b) => CATEGORIES.map((c) => b.counts[c] || 0));
+    const maxVal = Math.max(1, ...allValues);
 
-      const wrap = document.createElement('div');
-      wrap.className = 'chart-bar-wrap';
+    const svgW = 420;
+    const svgH = 44;
+    const padX = 12;
+    const padTop = 10;
+    const padBot = 6;
+    const plotW = svgW - padX * 2;
+    const plotH = svgH - padTop - padBot;
 
-      const valEl = document.createElement('span');
-      valEl.className = 'chart-value';
-      valEl.textContent = b.value;
+    const getX = (i) => (buckets.length === 1 ? padX + plotW / 2 : padX + (i / (buckets.length - 1)) * plotW);
+    const getRatio = (val) => (val <= 0 ? 0 : Math.max(0.22, Math.sqrt(val) / Math.sqrt(maxVal)));
 
-      const bar = document.createElement('div');
-      bar.className = 'chart-bar';
-      const pct = b.value === 0 ? 3 : Math.max(10, Math.round((b.value / maxVal) * 100));
-      bar.style.height = `${pct}%`;
-      bar.title = `${b.label}: ${b.value} completed`;
+    const buildSmoothPath = (pts) => {
+      if (pts.length === 0) return '';
+      if (pts.length === 1) return `M ${pts[0].x},${pts[0].y}`;
+      let d = `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+      for (let i = 0; i < pts.length - 1; i += 1) {
+        const p0 = pts[i];
+        const p1 = pts[i + 1];
+        const cx = ((p0.x + p1.x) / 2).toFixed(1);
+        d += ` C ${cx},${p0.y.toFixed(1)} ${cx},${p1.y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`;
+      }
+      return d;
+    };
 
-      wrap.append(valEl, bar);
+    const lanesHtml = CATEGORIES.map((cat) => {
+      const color = data.CATEGORY_COLORS[cat];
+      const pts = buckets.map((b, i) => {
+        const val = b.counts[cat] || 0;
+        return {
+          x: getX(i),
+          y: padTop + plotH - getRatio(val) * plotH,
+          val,
+          label: b.label,
+        };
+      });
+      const totalCat = pts.reduce((sum, p) => sum + p.val, 0);
+      const lineD = buildSmoothPath(pts);
+      const baseY = (padTop + plotH).toFixed(1);
+      const areaD = pts.length > 0
+        ? `${lineD} L ${pts[pts.length - 1].x.toFixed(1)},${baseY} L ${pts[0].x.toFixed(1)},${baseY} Z`
+        : '';
 
-      const lbl = document.createElement('span');
-      lbl.className = 'chart-label';
-      lbl.textContent = b.label;
+      const dots = pts.map((pt) => `
+        <g class="spline-node">
+          <title>${cat} (${pt.label}): ${pt.val} completed</title>
+          <circle class="spline-dot-halo" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="6" style="fill: ${color}" />
+          <circle class="spline-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.5" style="stroke: ${color}" />
+        </g>
+      `).join('');
 
-      col.append(wrap, lbl);
-      reportChartEl.appendChild(col);
-    });
+      const gradId = `lane-grad-${cat}`;
+      return `
+        <div class="category-lane">
+          <div class="lane-meta">
+            <span class="lane-name"><span class="cat-dot dot-${cat}"></span>${cat}</span>
+            <span class="lane-total">${totalCat}</span>
+          </div>
+          <svg class="lane-svg" viewBox="0 0 ${svgW} ${svgH}" preserveAspectRatio="none" role="img" aria-label="${cat} completion trend">
+            <defs>
+              <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${color}" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="${color}" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            <line class="spline-grid" x1="${padX}" y1="${baseY}" x2="${svgW - padX}" y2="${baseY}" />
+            ${areaD ? `<path d="${areaD}" fill="url(#${gradId})" />` : ''}
+            ${lineD ? `<path class="spline-line" d="${lineD}" style="stroke: ${color}; stroke-width: 2.4;" />` : ''}
+            ${dots}
+          </svg>
+        </div>
+      `;
+    }).join('');
+
+    const xAxisHtml = `
+      <div class="lane-x-axis">
+        <span></span>
+        <div class="lane-x-labels">
+          ${buckets.map((b) => `<span>${b.label}</span>`).join('')}
+        </div>
+      </div>
+    `;
+
+    reportChartEl.innerHTML = `<div class="category-lanes">${lanesHtml}</div>${xAxisHtml}`;
 
     // Render completed tasks log
     const sorted = [...data.completedInPeriod].sort(
