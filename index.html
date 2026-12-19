@@ -316,7 +316,7 @@
       </header>
 
       <!-- KPI Summary Strip -->
-      <section class="kpi-grid" aria-label="Productivity metrics">
+      <section id="kpi-section" class="kpi-grid" aria-label="Productivity metrics">
         <div class="kpi-card">
           <span class="kpi-label">Total Tasks</span>
           <strong class="kpi-value" id="kpi-total">0</strong>
@@ -343,7 +343,7 @@
       </section>
 
       <!-- Bento Analytics Row -->
-      <section class="bento-grid" aria-label="Productivity analytics">
+      <section id="bento-section" class="bento-grid" aria-label="Productivity analytics">
         <div class="bento-card bento-ring-card">
           <div class="ring-wrap">
             <svg class="progress-ring" width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
@@ -406,6 +406,18 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- View-Specific Focus Banner (Due Today / In Progress / Completed) -->
+      <section id="view-banner" class="view-banner hidden" aria-live="polite">
+        <div class="view-banner-left">
+          <div id="view-banner-icon" class="view-banner-icon" aria-hidden="true"></div>
+          <div>
+            <h2 id="view-banner-title" class="view-banner-title"></h2>
+            <p id="view-banner-sub" class="view-banner-sub"></p>
+          </div>
+        </div>
+        <div id="view-banner-badge" class="view-banner-badge"></div>
       </section>
 
       <!-- Main Task Panel -->

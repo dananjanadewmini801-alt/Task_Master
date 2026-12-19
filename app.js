@@ -61,6 +61,14 @@
   const dragHintEl = document.getElementById('drag-hint');
   const toastEl = document.getElementById('toast');
 
+  const kpiSectionEl = document.getElementById('kpi-section');
+  const bentoSectionEl = document.getElementById('bento-section');
+  const viewBannerEl = document.getElementById('view-banner');
+  const viewBannerIconEl = document.getElementById('view-banner-icon');
+  const viewBannerTitleEl = document.getElementById('view-banner-title');
+  const viewBannerSubEl = document.getElementById('view-banner-sub');
+  const viewBannerBadgeEl = document.getElementById('view-banner-badge');
+
   const kpiTotalEl = document.getElementById('kpi-total');
   const kpiActiveEl = document.getElementById('kpi-active');
   const kpiCompletedEl = document.getElementById('kpi-completed');
@@ -860,8 +868,66 @@
     });
   }
 
+  function updateViewChrome() {
+    const today = getTodayISO();
+    const isOverview = statusFilter === 'all';
+    const isCompletedView = statusFilter === 'completed';
+
+    kpiSectionEl.classList.toggle('hidden', !isOverview);
+    bentoSectionEl.classList.toggle('hidden', !isOverview);
+    taskForm.classList.toggle('hidden', isCompletedView);
+
+    if (isOverview) {
+      viewBannerEl.classList.add('hidden');
+      return;
+    }
+
+    viewBannerEl.className = `view-banner view-banner--${statusFilter}`;
+
+    if (statusFilter === 'today') {
+      const dueTodayCount = tasks.filter((t) => t.dueDate === today && !t.completed).length;
+      const overdueCount = tasks.filter((t) => t.dueDate && t.dueDate < today && !t.completed).length;
+      viewBannerIconEl.innerHTML = `
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+      `;
+      viewBannerTitleEl.textContent = "Today's Focus";
+      viewBannerSubEl.textContent = overdueCount > 0
+        ? `You also have ${overdueCount} overdue task${overdueCount === 1 ? '' : 's'} to catch up on.`
+        : 'Stay on track with tasks scheduled for today.';
+      viewBannerBadgeEl.textContent = `${dueTodayCount} due today`;
+    } else if (statusFilter === 'active') {
+      const activeCount = tasks.filter((t) => !t.completed).length;
+      const highCount = tasks.filter((t) => !t.completed && t.priority === 'High').length;
+      viewBannerIconEl.innerHTML = `
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        </svg>
+      `;
+      viewBannerTitleEl.textContent = 'Active Sprint';
+      viewBannerSubEl.textContent = highCount > 0
+        ? `${highCount} high-priority task${highCount === 1 ? '' : 's'} need your attention.`
+        : 'Focus on completing your active work.';
+      viewBannerBadgeEl.textContent = `${activeCount} active`;
+    } else if (statusFilter === 'completed') {
+      const doneCount = tasks.filter((t) => t.completed).length;
+      viewBannerIconEl.innerHTML = `
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+          <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+      `;
+      viewBannerTitleEl.textContent = 'Completed Archive';
+      viewBannerSubEl.textContent = 'Review finished work or clear old items from your list.';
+      viewBannerBadgeEl.textContent = `${doneCount} completed`;
+    }
+  }
+
   function render(justCompletedId = null) {
     updateStats();
+    updateViewChrome();
 
     const filtered = getFilteredTasks();
     taskListEl.innerHTML = '';
@@ -880,12 +946,21 @@
 
     if (filtered.length === 0) {
       emptyStateEl.classList.remove('hidden');
-      if (tasks.length === 0) {
+      if (searchQuery.trim() !== '' || categoryFilter !== 'all') {
+        emptyTitleEl.textContent = 'No matching tasks';
+        emptySubtitleEl.textContent = 'Try adjusting your search or category filter.';
+      } else if (statusFilter === 'today') {
+        emptyTitleEl.textContent = 'Nothing due today';
+        emptySubtitleEl.textContent = 'Add a task above — its due date is preset to today.';
+      } else if (statusFilter === 'active') {
+        emptyTitleEl.textContent = 'No active tasks';
+        emptySubtitleEl.textContent = 'All caught up! Add a new task above to get moving.';
+      } else if (statusFilter === 'completed') {
+        emptyTitleEl.textContent = 'No completed tasks yet';
+        emptySubtitleEl.textContent = 'Check off a task in All Tasks to see your wins here.';
+      } else {
         emptyTitleEl.textContent = 'Your workspace is clear';
         emptySubtitleEl.textContent = 'Add a task above to start tracking your productivity.';
-      } else {
-        emptyTitleEl.textContent = 'No matching tasks';
-        emptySubtitleEl.textContent = 'Try adjusting your search or sidebar filter.';
       }
     } else {
       emptyStateEl.classList.add('hidden');
@@ -941,6 +1016,11 @@
       viewNavItems.forEach((el) => el.classList.remove('active'));
       btn.classList.add('active');
       statusFilter = btn.dataset.view;
+      if (statusFilter === 'today') {
+        dueDateInput.value = getTodayISO();
+      } else if (dueDateInput.value === getTodayISO()) {
+        dueDateInput.value = '';
+      }
       closeSidebar();
       render();
     });
