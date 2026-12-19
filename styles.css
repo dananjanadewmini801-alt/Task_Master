@@ -1848,6 +1848,7 @@ body {
   transform: scale(1.06);
   pointer-events: none;
   z-index: 0;
+  animation: authBgDrift 18s ease-in-out infinite alternate;
 }
 
 [data-theme="dark"] .auth-overlay::before {
@@ -1875,7 +1876,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  animation: taskSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: authCardEnter 420ms cubic-bezier(0.22, 1, 0.36, 1);
   overflow: hidden;
 }
 
@@ -1886,8 +1887,10 @@ body {
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, #5b4ef5, #8b5cf6, #10b981);
-  opacity: 0.9;
+  background: linear-gradient(90deg, #5b4ef5, #8b5cf6, #10b981, #5b4ef5);
+  background-size: 200% 100%;
+  opacity: 0.95;
+  animation: authTopShimmer 6s linear infinite;
 }
 
 [data-theme="dark"] .auth-card {
@@ -1902,6 +1905,10 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.auth-brand .brand-icon {
+  animation: brandGlow 3.2s ease-in-out infinite;
 }
 
 .auth-brand h2 {
@@ -1948,6 +1955,62 @@ body {
   display: flex;
   flex-direction: column;
   gap: 13px;
+  animation: authFormFade 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes authBgDrift {
+  0% {
+    transform: scale(1.06) translate(0, 0);
+  }
+  100% {
+    transform: scale(1.12) translate(-1.5%, -1.5%);
+  }
+}
+
+@keyframes authCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes authTopShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes brandGlow {
+  0%, 100% {
+    box-shadow: 0 6px 16px -4px rgba(91, 78, 245, 0.45);
+  }
+  50% {
+    box-shadow: 0 8px 24px -2px rgba(139, 92, 246, 0.72);
+  }
+}
+
+@keyframes authFormFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-overlay::before,
+  .auth-card,
+  .auth-card::before,
+  .auth-brand .brand-icon,
+  .auth-form {
+    animation: none;
+  }
 }
 
 .auth-form.hidden {
