@@ -1,8 +1,8 @@
 :root {
   --bg-page: #f5f6fa;
-  --bg-sidebar: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f8f9fc;
+  --bg-sidebar: rgba(255, 255, 255, 0.86);
+  --bg-surface: rgba(255, 255, 255, 0.88);
+  --bg-subtle: rgba(248, 249, 252, 0.85);
   --border-color: #e6e8f0;
   --border-subtle: #f1f3f9;
   --border-focus: #5b4ef5;
@@ -30,9 +30,9 @@
 
 [data-theme="dark"] {
   --bg-page: #0b0e17;
-  --bg-sidebar: #111624;
-  --bg-surface: #151b2c;
-  --bg-subtle: #111624;
+  --bg-sidebar: rgba(17, 22, 36, 0.84);
+  --bg-surface: rgba(21, 27, 44, 0.80);
+  --bg-subtle: rgba(17, 22, 36, 0.72);
   --border-color: rgba(148, 163, 184, 0.12);
   --border-subtle: rgba(148, 163, 184, 0.07);
   --border-focus: #7c72ff;
@@ -70,8 +70,29 @@ body {
   transition: background-color 240ms ease, color 240ms ease;
 }
 
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("assets/dashboard-bg.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.16;
+  filter: blur(6px) saturate(1.15);
+  transform: scale(1.06);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="dark"] body::before {
+  opacity: 0.26;
+}
+
 /* 2-Column Dashboard Layout */
 .dashboard-layout {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
   min-height: 100vh;
@@ -85,6 +106,8 @@ body {
 /* Sidebar */
 .sidebar {
   background: var(--bg-sidebar);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
@@ -3261,6 +3284,10 @@ body {
   body {
     background: #ffffff !important;
     color: #0f172a !important;
+  }
+
+  body::before {
+    display: none !important;
   }
 
   .dashboard-layout {
