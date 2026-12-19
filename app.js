@@ -22,6 +22,7 @@
   let currentUser = null;
   let statusFilter = 'all';
   let categoryFilter = 'all';
+  let quickFilter = 'none';
   let searchQuery = '';
   let viewMode = 'list';
   let editingTaskId = null;
@@ -357,6 +358,44 @@
     showToast('Task updated');
   }
 
+  function cycleTaskPriority(id) {
+    const task = tasks.find((t) => t.id === id);
+    if (!task) return;
+    const order = ['Low', 'Medium', 'High'];
+    const currentIdx = order.indexOf(task.priority);
+    const nextPriority = order[(currentIdx + 1) % order.length];
+    task.priority = nextPriority;
+    saveToLocalStorage();
+    render();
+    showToast(`Priority set to ${nextPriority}`);
+  }
+
+  function selectView(viewName) {
+    quickFilter = 'none';
+    statusFilter = viewName;
+    viewNavItems.forEach((el) => {
+      el.classList.toggle('active', el.dataset.view === viewName);
+    });
+    if (statusFilter === 'today') {
+      dueDateInput.value = getTodayISO();
+    } else if (dueDateInput.value === getTodayISO()) {
+      dueDateInput.value = '';
+    }
+    render();
+  }
+
+  function selectCategory(catName) {
+    quickFilter = 'none';
+    categoryFilter = catName;
+    catNavItems.forEach((el) => {
+      el.classList.toggle('active', el.dataset.category === catName);
+    });
+    if (categoryFilter !== 'all') {
+      categorySelect.value = categoryFilter;
+    }
+    render();
+  }
+
   function deleteTask(id, listItemEl) {
     const remove = () => {
       tasks = tasks.filter((t) => t.id !== id);
@@ -394,6 +433,8 @@
       if (statusFilter === 'completed' && !task.completed) return false;
       if (statusFilter === 'today' && (task.dueDate !== today || task.completed)) return false;
       if (categoryFilter !== 'all' && task.category !== categoryFilter) return false;
+      if (quickFilter === 'overdue' && (task.completed || !task.dueDate || task.dueDate >= today)) return false;
+      if (quickFilter === 'high' && (task.completed || task.priority !== 'High')) return false;
       if (query && !task.title.toLowerCase().includes(query)) return false;
       return true;
     });
@@ -526,16 +567,27 @@
     const catPill = document.createElement('span');
     catPill.className = `category-pill cat-${task.category}`;
     catPill.textContent = task.category;
+    catPill.title = `Filter by ${task.category}`;
+    catPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectView('all');
+      selectCategory(task.category);
+    });
     metaEl.appendChild(catPill);
 
     const priority = PRIORITIES.includes(task.priority) ? task.priority : 'Medium';
     const prioPill = document.createElement('span');
     prioPill.className = `priority-pill prio-${priority}`;
+    prioPill.title = 'Click to change priority';
     const prioDot = document.createElement('span');
     prioDot.className = 'priority-dot';
     const prioText = document.createElement('span');
     prioText.textContent = priority;
     prioPill.append(prioDot, prioText);
+    prioPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      cycleTaskPriority(task.id);
+    });
     metaEl.appendChild(prioPill);
 
     const dueInfo = formatDueDate(task.dueDate);
@@ -790,16 +842,27 @@
     const catPill = document.createElement('span');
     catPill.className = `category-pill cat-${task.category}`;
     catPill.textContent = task.category;
+    catPill.title = `Filter by ${task.category}`;
+    catPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectView('all');
+      selectCategory(task.category);
+    });
     meta.appendChild(catPill);
 
     const priority = PRIORITIES.includes(task.priority) ? task.priority : 'Medium';
     const prioPill = document.createElement('span');
     prioPill.className = `priority-pill prio-${priority}`;
+    prioPill.title = 'Click to change priority';
     const prioDot = document.createElement('span');
     prioDot.className = 'priority-dot';
     const prioText = document.createElement('span');
     prioText.textContent = priority;
     prioPill.append(prioDot, prioText);
+    prioPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      cycleTaskPriority(task.id);
+    });
     meta.appendChild(prioPill);
 
     const dueInfo = formatDueDate(task.dueDate);
@@ -1030,6 +1093,37 @@
   mobileMenuBtn.addEventListener('click', toggleSidebar);
   sidebarCloseBtn.addEventListener('click', toggleSidebar);
   sidebarBackdrop.addEventListener('click', closeSidebar);
+
+  // Interactive KPI Cards
+  kpiTotalEl.closest('.kpi-card').addEventListener('click', () => selectView('all'));
+  kpiActiveEl.closest('.kpi-card').addEventListener('click', () => selectView('active'));
+  kpiCompletedEl.closest('.kpi-card').addEventListener('click', () => selectView('completed'));
+
+  // Interactive Category Breakdown Bars
+  document.querySelectorAll('.cat-bar-row[data-cat]').forEach((row) => {
+    row.addEventListener('click', () => {
+      selectView('all');
+      selectCategory(row.dataset.cat);
+    });
+  });
+
+  // Interactive Overdue & High Priority Pills
+  focusOverdueEl.title = 'Click to filter overdue tasks';
+  focusHighEl.title = 'Click to filter high-priority tasks';
+
+  focusOverdueEl.addEventListener('click', () => {
+    quickFilter = quickFilter === 'overdue' ? 'none' : 'overdue';
+    focusOverdueEl.classList.toggle('active-filter', quickFilter === 'overdue');
+    focusHighEl.classList.remove('active-filter');
+    render();
+  });
+
+  focusHighEl.addEventListener('click', () => {
+    quickFilter = quickFilter === 'high' ? 'none' : 'high';
+    focusHighEl.classList.toggle('active-filter', quickFilter === 'high');
+    focusOverdueEl.classList.remove('active-filter');
+    render();
+  });
 
   viewModeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {

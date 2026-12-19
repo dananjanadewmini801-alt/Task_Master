@@ -374,10 +374,43 @@ body {
 
 /* Workspace */
 .workspace {
-  padding: 26px 32px 48px;
-  max-width: 1060px;
+  padding: 24px 28px 40px;
   width: 100%;
-  margin: 0 auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .workspace[data-active-view="all"] {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 20px;
+    align-content: start;
+  }
+
+  .workspace[data-active-view="all"] .topbar,
+  .workspace[data-active-view="all"] .kpi-grid {
+    grid-column: 1 / -1;
+  }
+
+  .workspace[data-active-view="all"] .main-card {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+  }
+
+  .workspace[data-active-view="all"] .bento-grid {
+    grid-column: 2;
+    grid-row: 3;
+    grid-template-columns: 1fr;
+    align-self: start;
+    margin-bottom: 0;
+  }
+
+  .workspace[data-active-view="completed"] .task-list:not(.hidden) {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 /* Topbar */
@@ -530,6 +563,18 @@ body {
   flex-direction: column;
   justify-content: space-between;
   gap: 6px;
+  cursor: pointer;
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+
+.kpi-card:active {
+  transform: translateY(0);
 }
 
 .kpi-label {
@@ -677,8 +722,20 @@ body {
 .mini-pill {
   font-size: 0.72rem;
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 140ms ease, border-color var(--transition), box-shadow var(--transition);
+}
+
+.mini-pill:hover {
+  transform: translateY(-1px);
+}
+
+.mini-pill.active-filter {
+  border-color: currentColor;
+  box-shadow: 0 0 0 2px rgba(91, 78, 245, 0.2);
 }
 
 .mini-danger {
@@ -720,6 +777,19 @@ body {
   grid-template-columns: 82px 1fr 24px;
   align-items: center;
   gap: 10px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.cat-bar-row:hover {
+  background: var(--bg-subtle);
+}
+
+.cat-bar-row:hover .cat-bar-name {
+  color: var(--text-primary);
 }
 
 .cat-bar-name {
@@ -1296,6 +1366,18 @@ body {
   gap: 8px;
   margin-top: 6px;
   flex-wrap: wrap;
+}
+
+.category-pill,
+.priority-pill {
+  cursor: pointer;
+  transition: transform 120ms ease, filter 150ms ease;
+}
+
+.category-pill:hover,
+.priority-pill:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
 }
 
 .category-pill {
