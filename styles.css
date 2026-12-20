@@ -1686,6 +1686,81 @@ body::before {
   font-weight: 600;
 }
 
+.countdown-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(91, 78, 245, 0.18);
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.countdown-badge.is-paused {
+  background: var(--border-subtle);
+  color: var(--text-secondary);
+  border-color: transparent;
+}
+
+.countdown-badge.is-urgent {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: rgba(245, 158, 11, 0.25);
+}
+
+.countdown-badge.is-expired {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+.countdown-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.countdown-badge.is-running .countdown-dot {
+  animation: countdownPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes countdownPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
+.countdown-ctrl {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 0 2px;
+  margin-left: 1px;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0.8;
+  border-radius: 4px;
+  transition: opacity var(--transition), background var(--transition);
+}
+
+.countdown-ctrl:hover {
+  opacity: 1;
+  background: rgba(128, 128, 128, 0.16);
+}
+
 .task-actions {
   display: flex;
   align-items: center;

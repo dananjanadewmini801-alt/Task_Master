@@ -57,6 +57,7 @@
   const categorySelect = document.getElementById('category-select');
   const prioritySelect = document.getElementById('priority-select');
   const dueDateInput = document.getElementById('due-date-input');
+  const dueTimeInput = document.getElementById('due-time-input');
   const searchInput = document.getElementById('search-input');
   const taskListEl = document.getElementById('task-list');
   const boardViewEl = document.getElementById('board-view');
@@ -143,6 +144,7 @@
   const drawerCategorySelect = document.getElementById('drawer-category');
   const drawerPrioritySelect = document.getElementById('drawer-priority');
   const drawerDueInput = document.getElementById('drawer-due');
+  const drawerDueTimeInput = document.getElementById('drawer-due-time');
   const drawerNotesInput = document.getElementById('drawer-notes');
   const drawerSubtaskProgress = document.getElementById('drawer-subtask-progress');
   const subtaskForm = document.getElementById('subtask-form');
@@ -346,36 +348,141 @@
     }
   }
 
-  function formatDueDate(dateStr) {
-    if (!dateStr) return null;
+  function formatDueTimeLabel(timeStr) {
+    if (!timeStr) return '';
+    const [hh, mm] = timeStr.split(':').map(Number);
+    if (Number.isNaN(hh) || Number.isNaN(mm)) return '';
+    const d = new Date();
+    d.setHours(hh, mm, 0, 0);
+    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function formatDueDate(dateStr, timeStr = '') {
+    if (!dateStr && !timeStr) return null;
     const today = getTodayISO();
-    const [y, m, d] = dateStr.split('-').map(Number);
+    const effectiveDate = dateStr || today;
+    const [y, m, d] = effectiveDate.split('-').map(Number);
     const dateObj = new Date(y, m - 1, d);
     const formatted = dateObj.toLocaleDateString(undefined, {
       month: 'short',
       day: 'numeric',
     });
+    const timeSuffix = timeStr ? ` · ${formatDueTimeLabel(timeStr)}` : '';
 
-    if (dateStr < today) {
-      return { label: `Overdue · ${formatted}`, state: 'overdue' };
+    const targetMs = getDueTargetMs(dateStr, timeStr);
+    const isPastNow = targetMs !== null && targetMs < Date.now();
+
+    if (effectiveDate < today || (effectiveDate === today && timeStr && isPastNow)) {
+      return { label: `Overdue · ${formatted}${timeSuffix}`, state: 'overdue' };
     }
-    if (dateStr === today) {
-      return { label: 'Due Today', state: 'today' };
+    if (effectiveDate === today) {
+      return { label: `Due Today${timeSuffix}`, state: 'today' };
     }
-    return { label: `Due ${formatted}`, state: 'upcoming' };
+    return { label: `Due ${formatted}${timeSuffix}`, state: 'upcoming' };
+  }
+
+  // --- Deadline Countdown Helpers ---
+  function getDueTargetMs(dateStr, timeStr = '') {
+    if (!dateStr && !timeStr) return null;
+    const effectiveDate = dateStr || getTodayISO();
+    const [y, m, d] = effectiveDate.split('-').map(Number);
+    if (!y || !m || !d) return null;
+
+    if (timeStr) {
+      const [hh, mm] = timeStr.split(':').map(Number);
+      if (!Number.isNaN(hh) && !Number.isNaN(mm)) {
+        return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+      }
+    }
+    return new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+  }
+
+  function formatDueCountdown(diffMs) {
+    const absSec = Math.floor(Math.abs(diffMs) / 1000);
+    const days = Math.floor(absSec / 86400);
+    const hrs = Math.floor((absSec % 86400) / 3600);
+    const mins = Math.floor((absSec % 3600) / 60);
+    const secs = absSec % 60;
+
+    let spanStr;
+    if (days > 0) {
+      spanStr = `${days}d ${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
+    } else {
+      spanStr = `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+    }
+    return diffMs >= 0 ? `${spanStr} left` : `Overdue ${spanStr}`;
+  }
+
+  function computeCountdownDisplay(task) {
+    if (task.completed) return null;
+    const targetMs = getDueTargetMs(task.dueDate, task.dueTime);
+    if (!targetMs) return null;
+
+    const diff = targetMs - Date.now();
+    return {
+      text: formatDueCountdown(diff),
+      isRunning: diff >= 0,
+      isUrgent: diff >= 0 && diff <= 3600000 * 3,
+      isExpired: diff < 0,
+    };
+  }
+
+  function buildCountdownBadge(task) {
+    const info = computeCountdownDisplay(task);
+    if (!info) return null;
+
+    const badge = document.createElement('span');
+    badge.className = 'countdown-badge';
+    badge.dataset.countdownTaskId = task.id;
+    badge.title = 'Time remaining to complete this task';
+
+    if (info.isRunning) badge.classList.add('is-running');
+    if (info.isUrgent) badge.classList.add('is-urgent');
+    if (info.isExpired) badge.classList.add('is-expired');
+
+    const dot = document.createElement('span');
+    dot.className = 'countdown-dot';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const textEl = document.createElement('span');
+    textEl.className = 'countdown-text';
+    textEl.textContent = info.text;
+
+    badge.append(dot, textEl);
+    return badge;
+  }
+
+  function updateLiveCountdowns() {
+    const badges = document.querySelectorAll('[data-countdown-task-id]');
+    badges.forEach((badge) => {
+      const task = tasks.find((t) => t.id === badge.dataset.countdownTaskId);
+      if (!task) return;
+      const info = computeCountdownDisplay(task);
+      if (!info) return;
+
+      const textEl = badge.querySelector('.countdown-text');
+      if (textEl) textEl.textContent = info.text;
+
+      badge.classList.toggle('is-running', info.isRunning);
+      badge.classList.toggle('is-urgent', info.isUrgent);
+      badge.classList.toggle('is-expired', info.isExpired);
+    });
   }
 
   // --- CRUD Operations ---
-  function createTask(title, category, priority, dueDate) {
+  function createTask(title, category, priority, dueDate, dueTime) {
     const trimmed = title.trim();
     if (!trimmed) return;
+
+    const resolvedDueDate = dueDate || (dueTime ? getTodayISO() : '');
 
     const newTask = {
       id: generateId(),
       title: trimmed,
       category: CATEGORIES.includes(category) ? category : 'Work',
       priority: PRIORITIES.includes(priority) ? priority : 'Medium',
-      dueDate: dueDate || '',
+      dueDate: resolvedDueDate,
+      dueTime: dueTime || '',
       completed: false,
       status: 'todo',
       createdAt: Date.now(),
@@ -394,6 +501,11 @@
     task.completed = !task.completed;
     task.status = task.completed ? 'completed' : 'todo';
     task.completedAt = task.completed ? Date.now() : null;
+    if (task.completed && task.countdownRunning) {
+      task.countdownRemainingMs = getTaskTimerRemainingMs(task);
+      task.countdownRunning = false;
+      task.countdownEndAt = null;
+    }
     saveToLocalStorage();
     render(task.completed ? id : null);
     showToast(task.completed ? 'Task completed' : 'Task reopened');
@@ -411,6 +523,11 @@
     task.status = newStatus;
     task.completed = newStatus === 'completed';
     task.completedAt = task.completed ? (task.completedAt || Date.now()) : null;
+    if (task.completed && task.countdownRunning) {
+      task.countdownRemainingMs = getTaskTimerRemainingMs(task);
+      task.countdownRunning = false;
+      task.countdownEndAt = null;
+    }
     saveToLocalStorage();
     render(task.completed ? id : null);
 
@@ -434,6 +551,12 @@
     }
     if (updates.dueDate !== undefined) {
       task.dueDate = updates.dueDate;
+    }
+    if (updates.dueTime !== undefined) {
+      task.dueTime = updates.dueTime;
+      if (task.dueTime && !task.dueDate) {
+        task.dueDate = getTodayISO();
+      }
     }
 
     editingTaskId = null;
@@ -719,7 +842,7 @@
     });
     metaEl.appendChild(prioPill);
 
-    const dueInfo = formatDueDate(task.dueDate);
+    const dueInfo = formatDueDate(task.dueDate, task.dueTime);
     if (dueInfo) {
       const dueBadge = document.createElement('span');
       dueBadge.className = `due-badge ${task.completed ? '' : dueInfo.state}`.trim();
@@ -735,6 +858,11 @@
       dueText.textContent = dueInfo.label;
       dueBadge.appendChild(dueText);
       metaEl.appendChild(dueBadge);
+    }
+
+    const countdownBadge = buildCountdownBadge(task);
+    if (countdownBadge) {
+      metaEl.appendChild(countdownBadge);
     }
 
     if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
@@ -832,7 +960,12 @@
     dateInput.className = 'date-control';
     dateInput.value = task.dueDate || '';
 
-    fields.append(catSelect, prioSelect, dateInput);
+    const timeInput = document.createElement('input');
+    timeInput.type = 'time';
+    timeInput.className = 'date-control';
+    timeInput.value = task.dueTime || '';
+
+    fields.append(catSelect, prioSelect, dateInput, timeInput);
 
     const buttons = document.createElement('div');
     buttons.className = 'edit-buttons';
@@ -862,6 +995,7 @@
         category: catSelect.value,
         priority: prioSelect.value,
         dueDate: dateInput.value,
+        dueTime: timeInput.value,
       });
     });
 
@@ -994,12 +1128,17 @@
     });
     meta.appendChild(prioPill);
 
-    const dueInfo = formatDueDate(task.dueDate);
+    const dueInfo = formatDueDate(task.dueDate, task.dueTime);
     if (dueInfo) {
       const dueBadge = document.createElement('span');
       dueBadge.className = `due-badge ${task.completed ? '' : dueInfo.state}`.trim();
       dueBadge.textContent = dueInfo.label;
       meta.appendChild(dueBadge);
+    }
+
+    const countdownBadge = buildCountdownBadge(task);
+    if (countdownBadge) {
+      meta.appendChild(countdownBadge);
     }
 
     if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
@@ -1830,8 +1969,15 @@
 
   taskForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    createTask(taskInput.value, categorySelect.value, prioritySelect.value, dueDateInput.value);
+    createTask(
+      taskInput.value,
+      categorySelect.value,
+      prioritySelect.value,
+      dueDateInput.value,
+      dueTimeInput ? dueTimeInput.value : ''
+    );
     taskInput.value = '';
+    if (dueTimeInput) dueTimeInput.value = '';
     taskInput.focus();
   });
 
@@ -1904,6 +2050,9 @@
     drawerCategorySelect.value = task.category;
     drawerPrioritySelect.value = PRIORITIES.includes(task.priority) ? task.priority : 'Medium';
     drawerDueInput.value = task.dueDate || '';
+    if (drawerDueTimeInput) {
+      drawerDueTimeInput.value = task.dueTime || '';
+    }
     drawerNotesInput.value = task.notes || '';
 
     renderSubtasks(task);
@@ -2012,6 +2161,20 @@
     saveToLocalStorage();
     render();
   });
+
+  if (drawerDueTimeInput) {
+    drawerDueTimeInput.addEventListener('change', () => {
+      const task = tasks.find((t) => t.id === drawerTaskId);
+      if (!task) return;
+      task.dueTime = drawerDueTimeInput.value;
+      if (task.dueTime && !task.dueDate) {
+        task.dueDate = getTodayISO();
+        drawerDueInput.value = task.dueDate;
+      }
+      saveToLocalStorage();
+      render();
+    });
+  }
 
   drawerNotesInput.addEventListener('input', () => {
     const task = tasks.find((t) => t.id === drawerTaskId);
@@ -2463,5 +2626,6 @@
   initSidebarState();
   formatHeaderDate();
   setViewMode(localStorage.getItem(VIEW_MODE_KEY) || 'list');
+  setInterval(updateLiveCountdowns, 1000);
   initAuth();
 })();
