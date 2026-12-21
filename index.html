@@ -859,8 +859,19 @@
           </div>
         </div>
 
+        <div id="delete-account-confirm" class="delete-confirm-box hidden" role="alert">
+          <p class="delete-confirm-text">Delete your account and all your saved tasks &amp; projects? This cannot be undone.</p>
+          <div class="delete-confirm-actions">
+            <button type="button" id="cancel-delete-account-btn" class="btn-cancel">Cancel</button>
+            <button type="button" id="confirm-delete-account-btn" class="btn-danger-solid">Yes, Delete Account</button>
+          </div>
+        </div>
+
         <div class="modal-actions">
-          <button type="button" id="signout-btn" class="btn-text-danger">Sign Out</button>
+          <div class="modal-actions-left">
+            <button type="button" id="signout-btn" class="btn-text-danger">Sign Out</button>
+            <button type="button" id="delete-account-btn" class="btn-text-danger">Delete Account</button>
+          </div>
           <button type="submit" id="account-save-btn" class="btn-save">Save Profile</button>
         </div>
       </form>

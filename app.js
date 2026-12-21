@@ -199,6 +199,10 @@
   const accountConfirmPwInput = document.getElementById('account-confirm-password');
   const accountSaveBtn = document.getElementById('account-save-btn');
   const signoutBtn = document.getElementById('signout-btn');
+  const deleteAccountBtn = document.getElementById('delete-account-btn');
+  const deleteAccountConfirmEl = document.getElementById('delete-account-confirm');
+  const cancelDeleteAccountBtn = document.getElementById('cancel-delete-account-btn');
+  const confirmDeleteAccountBtn = document.getElementById('confirm-delete-account-btn');
 
   let pendingAvatar = null;
 
@@ -1546,7 +1550,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `taskflow-${reportPeriod}-report.csv`;
+    a.download = `task-master-${reportPeriod}-report.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast(`Exported ${reportPeriod} report CSV`);
@@ -2009,7 +2013,7 @@
     exportPdfBtn.addEventListener('click', () => {
       const originalTitle = document.title;
       const periodLabel = reportPeriod.charAt(0).toUpperCase() + reportPeriod.slice(1);
-      document.title = `TaskFlow - ${periodLabel} Completion Report`;
+      document.title = `Task Master - ${periodLabel} Completion Report`;
       window.print();
       document.title = originalTitle;
     });
@@ -2379,10 +2383,13 @@
     avatarRemoveBtn.classList.toggle('hidden', !pendingAvatar);
     accountFieldsEl.classList.toggle('hidden', isGuest);
     accountSaveBtn.classList.toggle('hidden', isGuest);
+    if (deleteAccountBtn) deleteAccountBtn.classList.toggle('hidden', isGuest);
+    if (deleteAccountConfirmEl) deleteAccountConfirmEl.classList.add('hidden');
     accountModal.classList.remove('hidden');
   }
 
   function closeAccountModal() {
+    if (deleteAccountConfirmEl) deleteAccountConfirmEl.classList.add('hidden');
     accountModal.classList.add('hidden');
   }
 
@@ -2568,6 +2575,32 @@
   });
 
   signoutBtn.addEventListener('click', signOut);
+
+  if (deleteAccountBtn && deleteAccountConfirmEl) {
+    deleteAccountBtn.addEventListener('click', () => {
+      if (!currentUser || currentUser.isGuest) return;
+      deleteAccountConfirmEl.classList.remove('hidden');
+    });
+  }
+
+  if (cancelDeleteAccountBtn && deleteAccountConfirmEl) {
+    cancelDeleteAccountBtn.addEventListener('click', () => {
+      deleteAccountConfirmEl.classList.add('hidden');
+    });
+  }
+
+  if (confirmDeleteAccountBtn) {
+    confirmDeleteAccountBtn.addEventListener('click', () => {
+      if (!currentUser || currentUser.isGuest) return;
+      const deletedId = currentUser.id;
+      localStorage.removeItem(getTaskStorageKey());
+      localStorage.removeItem(getProjectsStorageKey());
+      const remainingUsers = loadUsers().filter((u) => u.id !== deletedId);
+      saveUsers(remainingUsers);
+      signOut();
+      showToast('Account deleted');
+    });
+  }
 
   function initAuth() {
     try {
