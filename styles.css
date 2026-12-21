@@ -3350,7 +3350,33 @@ body::before {
 }
 
 /* Print / Save as PDF Stylesheet */
+@page {
+  margin: 14mm;
+}
+
 @media print {
+  :root,
+  [data-theme="dark"] {
+    --bg-page: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f8fafc;
+    --border-color: #cbd5e1;
+    --border-subtle: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent: #4f46e5;
+    --accent-soft: rgba(79, 70, 229, 0.1);
+    --success: #059669;
+    --success-soft: rgba(5, 150, 105, 0.12);
+    --danger: #dc2626;
+    --danger-soft: rgba(220, 38, 38, 0.1);
+    --warning: #d97706;
+    --warning-soft: rgba(217, 119, 6, 0.12);
+    --shadow-sm: none;
+    --shadow-md: none;
+  }
+
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -3388,20 +3414,86 @@ body::before {
     padding: 0 !important;
   }
 
-  .kpi-card,
-  .bento-card,
-  .report-log-item {
-    background: #ffffff !important;
-    border-color: #cbd5e1 !important;
-    box-shadow: none !important;
+  .welcome-banner {
+    margin-bottom: 10px !important;
+    padding-bottom: 10px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+
+  .welcome-title,
+  .view-title,
+  .kpi-value,
+  .bento-title,
+  .lane-name,
+  .report-log-title {
     color: #0f172a !important;
   }
 
-  .kpi-value,
-  .bento-title,
-  .view-title,
-  .report-log-title {
+  .welcome-sub,
+  .view-subtitle,
+  .report-range-label,
+  .kpi-sub,
+  .bento-caption,
+  .lane-x-labels,
+  .report-log-meta {
+    color: #475569 !important;
+  }
+
+  .kpi-label {
+    color: #64748b !important;
+  }
+
+  .reports-kpi-grid {
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  .kpi-card,
+  .bento-card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
     color: #0f172a !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .category-lane {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .lane-total {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+  }
+
+  .cat-Work {
+    color: #2563eb !important;
+  }
+
+  .cat-Personal {
+    color: #7c3aed !important;
+  }
+
+  .cat-Study {
+    color: #d97706 !important;
+  }
+
+  .cat-Health {
+    color: #059669 !important;
+  }
+
+  .report-log-item {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: none !important;
+    color: #0f172a !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .report-log-list {
